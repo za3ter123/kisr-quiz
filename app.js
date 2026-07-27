@@ -11,7 +11,7 @@ const CONFIG = {
   adminHoldMs: 2500,
   // Type this into the name box to open the admin panel. Lowercase it here;
   // what the visitor types is lowercased before comparing.
-  adminName: "za3taristhebest@gmail.com",
+  adminName: "kisr-admin",
   maxNameLen: 24,          // must match MAX_NAME_LEN in server.js
 };
 
