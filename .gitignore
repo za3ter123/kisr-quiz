@@ -1,0 +1,13 @@
+# Generated per-venue: contains whatever IP the laptop had that day.
+qr.html
+qr.svg
+
+# Live scores from the booth.
+data/
+
+# Harness state, not part of the project.
+.claude/
+
+# Deployed build artefacts.
+node_modules/
+.netlify/

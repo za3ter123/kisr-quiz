@@ -1,0 +1,188 @@
+/* ============================================================
+   THEME STUDIO — only loaded with ?studio=1, never at the booth.
+   Fixed panel, so it never inherits the theme it is editing.
+   ============================================================ */
+
+.studio {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-start: 0;
+  z-index: 100;
+  width: 320px;
+  display: flex;
+  flex-direction: column;
+  background: #0e1013;
+  border-inline-end: 1px solid #23262c;
+  color: #e8eaee;
+  font-family: "Segoe UI", Tahoma, sans-serif;
+  direction: ltr;
+  text-align: left;
+  transition: transform .4s cubic-bezier(.32, .72, 0, 1);
+}
+.studio.collapsed { transform: translateX(-100%); }
+html[dir="rtl"] .studio.collapsed { transform: translateX(100%); }
+
+/* Everything else shifts over so the panel never covers the app. */
+html.studio-on body > section.screen { inset-inline-start: 320px; }
+html.studio-on .lang-switch { inset-inline-end: 20px; }
+
+.studio-toggle {
+  position: fixed;
+  top: 14px;
+  inset-inline-start: 334px;
+  z-index: 101;
+  padding: 9px 14px;
+  font: 600 12px/1 "Segoe UI", sans-serif;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: #0e1013;
+  background: #e8eaee;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: inset-inline-start .4s cubic-bezier(.32, .72, 0, 1);
+}
+.studio.collapsed ~ .studio-toggle { inset-inline-start: 14px; }
+
+.studio-head {
+  padding: 18px 18px 14px;
+  border-bottom: 1px solid #23262c;
+}
+.studio-head h2 { margin: 0 0 3px; font-size: 15px; letter-spacing: -.01em; }
+.studio-head p { margin: 0; font-size: 11.5px; color: #767c88; line-height: 1.5; }
+
+.studio-body { flex: 1; overflow-y: auto; padding: 6px 18px 18px; }
+
+.studio h3 {
+  margin: 20px 0 10px;
+  font-size: 10px;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: #767c88;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 0;
+  font-size: 12.5px;
+}
+.row label { color: #b9bec8; flex: 1; }
+
+.row input[type="color"] {
+  width: 42px;
+  height: 26px;
+  padding: 0;
+  background: none;
+  border: 1px solid #33373f;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.row input[type="range"] { width: 118px; accent-color: #6ea8ff; }
+.row output { width: 40px; font: 11px/1 ui-monospace, Consolas, monospace; color: #767c88; text-align: right; }
+
+.row select {
+  width: 150px;
+  padding: 6px 8px;
+  font-family: inherit;
+  font-size: 12px;
+  color: #e8eaee;
+  background: #171a1f;
+  border: 1px solid #33373f;
+  border-radius: 6px;
+}
+
+.chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.chip {
+  padding: 9px 4px;
+  font: 600 11.5px/1 inherit;
+  color: #b9bec8;
+  background: #171a1f;
+  border: 1px solid #33373f;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.chip.active { color: #0e1013; background: #e8eaee; border-color: #e8eaee; }
+
+.screens { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+
+.studio-foot {
+  padding: 14px 18px;
+  border-top: 1px solid #23262c;
+  display: grid;
+  gap: 7px;
+}
+.studio-foot button {
+  padding: 11px;
+  font: 600 12.5px/1 inherit;
+  border-radius: 8px;
+  cursor: pointer;
+  border: 1px solid #33373f;
+  background: #171a1f;
+  color: #e8eaee;
+}
+.studio-foot .primary { background: #e8eaee; color: #0e1013; border-color: #e8eaee; }
+.studio-foot .warn { color: #ef8a8a; }
+.studio-note { margin: 0; font-size: 11px; color: #767c88; text-align: center; min-height: 15px; }
+
+@media (max-width: 900px) {
+  .studio { width: 280px; }
+  html.studio-on body > section.screen { inset-inline-start: 0; }
+  .studio { box-shadow: 0 0 60px rgba(0, 0, 0, .6); }
+}
+
+/* ---------- picker controls ---------- */
+.studio h3 .count {
+  margin-inline-start: 6px;
+  padding: 2px 6px;
+  border-radius: 20px;
+  background: #23262c;
+  color: #9aa1ad;
+  letter-spacing: 0;
+}
+
+.swatch-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.sw-btn {
+  padding: 6px 6px 5px;
+  background: #171a1f;
+  border: 1px solid #33373f;
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: center;
+}
+.sw-btn.active { border-color: #e8eaee; background: #22262c; }
+
+.sw-strip { display: flex; height: 16px; border-radius: 4px; overflow: hidden; }
+.sw-strip i { flex: 1; }
+
+.sw-name {
+  display: block;
+  margin-top: 4px;
+  font-size: 9.5px;
+  letter-spacing: .04em;
+  color: #9aa1ad;
+  text-transform: capitalize;
+}
+.sw-btn.active .sw-name { color: #e8eaee; }
+
+.opt {
+  display: block;
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 10px 12px;
+  text-align: left;
+  background: #171a1f;
+  border: 1px solid #33373f;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.opt.active { border-color: #e8eaee; background: #22262c; }
+.opt b { display: block; font-size: 12.5px; font-weight: 600; color: #e8eaee; }
+.opt i { display: block; margin-top: 2px; font-size: 11px; font-style: normal; color: #767c88; }

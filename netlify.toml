@@ -1,0 +1,13 @@
+# Static site + one function that holds the shared leaderboard.
+[build]
+  publish = "."
+  functions = "netlify/functions"
+
+[functions]
+  node_bundler = "esbuild"
+
+# qr.html and the scores file are local-booth artefacts, never deployed.
+[[headers]]
+  for = "/fonts/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"

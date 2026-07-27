@@ -1,0 +1,299 @@
+// ============================================================
+//  Booth server — serves the game AND holds the shared leaderboard.
+//  Zero dependencies. Run it on the booth laptop:  node server.js
+//  Phones on the same WiFi hit http://<laptop-ip>:4173
+// ============================================================
+const http = require("node:http");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const PORT = Number(process.env.PORT) || 4173;
+const ROOT = __dirname;
+const DATA_FILE = path.join(ROOT, "data", "scores.json");
+const LOOK_FILE = path.join(ROOT, "data", "look.json");
+const MAX_NAME_LEN = 24;
+
+const MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".png": "image/png",
+  ".svg": "image/svg+xml",
+  ".ico": "image/x-icon",
+  ".woff2": "font/woff2",
+};
+
+// ---------- storage ----------
+// { reserved: { "lowercased name": timestamp }, scores: [ entry, ... ] }
+function readData() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(DATA_FILE, "utf8"));
+    return {
+      reserved: raw.reserved && typeof raw.reserved === "object" ? raw.reserved : {},
+      scores: Array.isArray(raw.scores) ? raw.scores : [],
+    };
+  } catch {
+    return { reserved: {}, scores: [] };
+  }
+}
+
+function writeData(data) {
+  fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
+  const tmp = DATA_FILE + ".tmp";
+  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), "utf8");
+  fs.renameSync(tmp, DATA_FILE); // atomic, so a crash mid-write can't corrupt the board
+}
+
+const LEVELS = ["easy", "medium", "hard"];
+const cleanLevel = (v) => (LEVELS.includes(String(v)) ? String(v) : "easy");
+
+// Names are claimed per level, so one visitor can play all three boards.
+const key = (level, name) =>
+  cleanLevel(level) + "|" + String(name).trim().toLowerCase().replace(/\s+/g, " ");
+
+function cleanName(raw) {
+  const name = String(raw == null ? "" : raw).trim().replace(/\s+/g, " ");
+  if (!name) return { error: "empty" };
+  if (name.length > MAX_NAME_LEN) return { error: "too_long" };
+  return { name };
+}
+
+// Highest score wins; a tie goes to whoever answered fastest.
+function sortScores(scores) {
+  return scores.slice().sort((a, b) =>
+    b.score - a.score ||
+    (a.timeMs ?? Infinity) - (b.timeMs ?? Infinity) ||
+    a.ts - b.ts);
+}
+
+// The chosen theme/font/background, kept on the server so every phone gets
+// it — not just the laptop it was picked on.
+function readLook() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(LOOK_FILE, "utf8"));
+    if (raw && typeof raw.theme === "string") return raw;
+  } catch { /* no look chosen yet */ }
+  return null;
+}
+
+// ---------- api ----------
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let body = "";
+    req.setEncoding("utf8"); // decodes across chunk boundaries, so Arabic names can't split mid-character
+    req.on("data", (chunk) => {
+      body += chunk;
+      if (body.length > 4096) reject(new Error("payload too large"));
+    });
+    req.on("end", () => {
+      try {
+        resolve(body ? JSON.parse(body) : {});
+      } catch {
+        reject(new Error("bad json"));
+      }
+    });
+    req.on("error", reject);
+  });
+}
+
+function sendJson(res, status, payload) {
+  const body = JSON.stringify(payload);
+  res.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+  });
+  res.end(body);
+}
+
+async function handleApi(req, res, url) {
+  const route = url.pathname;
+
+  if (route === "/api/leaderboard" && req.method === "GET") {
+    const data = readData();
+    const level = cleanLevel(url.searchParams.get("level"));
+    const ranked = sortScores(data.scores.filter((e) => e.level === level));
+    // Visitors see a top ten; the admin needs the whole board to delete from.
+    const limit = url.searchParams.get("all") === "1" ? ranked.length : 10;
+    return sendJson(res, 200, {
+      level,
+      top: ranked.slice(0, limit),
+      count: ranked.length,
+      allCount: data.scores.length,
+    });
+  }
+
+  // Reserves a name so two visitors can't end up on the board twice.
+  if (route === "/api/reserve" && req.method === "POST") {
+    const body = await readBody(req);
+    const { name, error } = cleanName(body.name);
+    if (error) return sendJson(res, 400, { ok: false, reason: error });
+
+    const level = cleanLevel(body.level);
+    const data = readData();
+    if (key(level, name) in data.reserved) return sendJson(res, 409, { ok: false, reason: "taken" });
+
+    data.reserved[key(level, name)] = Date.now();
+    writeData(data);
+    return sendJson(res, 200, { ok: true, name });
+  }
+
+  if (route === "/api/score" && req.method === "POST") {
+    const body = await readBody(req);
+    const { name, error } = cleanName(body.name);
+    if (error) return sendJson(res, 400, { ok: false, reason: error });
+
+    const level = cleanLevel(body.level);
+    const data = readData();
+    // A finished game wins the name outright, even if the reserve call was lost.
+    if (data.scores.some((e) => key(e.level, e.name) === key(level, name))) {
+      return sendJson(res, 409, { ok: false, reason: "taken" });
+    }
+
+    const entry = {
+      name,
+      score: Number(body.score) || 0,
+      outOf: Number(body.outOf) || 0,
+      correct: Number(body.correct) || 0,
+      total: Number(body.total) || 0,
+      timeMs: Number(body.timeMs) || 0,
+      level,
+      ts: Date.now(),
+    };
+    data.reserved[key(level, name)] = entry.ts;
+    data.scores.push(entry);
+    writeData(data);
+
+    const ranked = sortScores(data.scores.filter((e) => e.level === level));
+    const rank = ranked.findIndex((e) => e.ts === entry.ts) + 1;
+    return sendJson(res, 200, { ok: true, rank, top: ranked.slice(0, 10) });
+  }
+
+  if (route === "/api/look" && req.method === "GET") {
+    return sendJson(res, 200, readLook() || {});
+  }
+
+  if (route === "/api/look" && req.method === "POST") {
+    const body = await readBody(req);
+    const look = {
+      theme: String(body.theme || "kisr"),
+      font: Number(body.font) || 0,
+      bg: String(body.bg || "grid"),
+    };
+    fs.mkdirSync(path.dirname(LOOK_FILE), { recursive: true });
+    fs.writeFileSync(LOOK_FILE, JSON.stringify(look, null, 2), "utf8");
+    return sendJson(res, 200, { ok: true, look });
+  }
+
+  // Clearing one board must not touch the other two — each level has its
+  // own giveaway, so easy can be wiped between sessions while hard stands.
+  if (route === "/api/reset" && req.method === "POST") {
+    const body = await readBody(req);
+    if (!body.level) {
+      writeData({ reserved: {}, scores: [] });
+      return sendJson(res, 200, { ok: true, cleared: "all" });
+    }
+    const level = cleanLevel(body.level);
+    const data = readData();
+    data.scores = data.scores.filter((e) => e.level !== level);
+    for (const k of Object.keys(data.reserved)) {
+      if (k.startsWith(level + "|")) delete data.reserved[k];
+    }
+    writeData(data);
+    return sendJson(res, 200, { ok: true, cleared: level });
+  }
+
+  // Removing one person also frees their name, so a misspelled entry can be
+  // deleted and the same visitor can play again.
+  if (route === "/api/delete" && req.method === "POST") {
+    const body = await readBody(req);
+    const level = cleanLevel(body.level);
+    const slot = key(level, body.name || "");
+    const data = readData();
+    const before = data.scores.length;
+    data.scores = data.scores.filter((e) => key(e.level, e.name) !== slot);
+    delete data.reserved[slot];
+    writeData(data);
+    return sendJson(res, 200, { ok: true, removed: before - data.scores.length });
+  }
+
+  if (route === "/api/export.csv" && req.method === "GET") {
+    // Grouped by level, each level ranked from 1 — one winner per board.
+    const scores = readData().scores;
+    const ranked = LEVELS.flatMap((lv) => sortScores(scores.filter((e) => e.level === lv)));
+    const header = "level,rank,name,score,outOf,correct,questions,seconds,timestamp";
+    const seen = {};
+    const rows = ranked.map((e) =>
+      [e.level, (seen[e.level] = (seen[e.level] || 0) + 1),
+       `"${e.name.replace(/"/g, '""')}"`, e.score, e.outOf ?? "", e.correct, e.total,
+       ((e.timeMs || 0) / 1000).toFixed(1),
+       new Date(e.ts).toISOString()].join(","));
+    res.writeHead(200, {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": 'attachment; filename="kisr-quiz-scores.csv"',
+    });
+    return res.end("﻿" + [header, ...rows].join("\n"));
+  }
+
+  return sendJson(res, 404, { ok: false, reason: "unknown_route" });
+}
+
+// ---------- static ----------
+function serveStatic(req, res, url) {
+  const rel = url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname).replace(/^\/+/, "");
+  const filePath = path.join(ROOT, rel);
+
+  // Never serve anything outside the project folder.
+  if (!filePath.startsWith(ROOT + path.sep) && filePath !== path.join(ROOT, "index.html")) {
+    res.writeHead(403).end("Forbidden");
+    return;
+  }
+
+  if (path.basename(filePath) === "index.html") {
+    const look = readLook();
+    fs.readFile(filePath, "utf8", (err, html) => {
+      if (err) { res.writeHead(404).end("Not found"); return; }
+      const inject = look
+        ? "<script>window.__LOOK=" + JSON.stringify(look) + "</script>"
+        : "";
+      res.writeHead(200, { "Content-Type": MIME[".html"], "Cache-Control": "no-cache" });
+      res.end(html.replace("</head>", inject + "</head>"));
+    });
+    return;
+  }
+
+  fs.readFile(filePath, (err, buf) => {
+    if (err) {
+      res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }).end("Not found");
+      return;
+    }
+    res.writeHead(200, {
+      "Content-Type": MIME[path.extname(filePath).toLowerCase()] || "application/octet-stream",
+      "Cache-Control": "no-cache",
+    });
+    res.end(buf);
+  });
+}
+
+// ---------- server ----------
+const server = http.createServer((req, res) => {
+  const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
+  if (url.pathname.startsWith("/api/")) {
+    handleApi(req, res, url).catch((err) => sendJson(res, 400, { ok: false, reason: err.message }));
+    return;
+  }
+  serveStatic(req, res, url);
+});
+
+server.listen(PORT, "0.0.0.0", () => {
+  const nets = require("node:os").networkInterfaces();
+  const lan = Object.values(nets).flat()
+    .filter((n) => n && n.family === "IPv4" && !n.internal)
+    .map((n) => n.address);
+
+  console.log(`\n  KISR quiz booth server\n`);
+  console.log(`  On this laptop:  http://localhost:${PORT}`);
+  lan.forEach((ip) => console.log(`  On phones:       http://${ip}:${PORT}`));
+  console.log(`\n  Scores file:     ${DATA_FILE}`);
+  console.log(`  Stop with Ctrl+C\n`);
+});

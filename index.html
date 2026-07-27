@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>KISR Sustainability Quiz</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="themes.css">
+<link rel="stylesheet" href="studio.css">
+  <!-- baked-look --><script>window.__LOOK={"theme":"mint","font":1,"bg":"glow"}</script><!-- /baked-look -->
+</head>
+<body>
+
+<!-- ---------- HOME ---------- -->
+<section id="screen-home" class="screen active">
+  <div class="lang-switch" role="group" aria-label="Language / اللغة">
+    <button type="button" class="lang-opt" data-lang="ar">عربي</button>
+    <button type="button" class="lang-opt" data-lang="en">English</button>
+  </div>
+
+  <div class="home-inner">
+    <div class="brand">
+      <svg id="brand-mark" class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
+        <path d="M32 6 L54 20 V44 L32 58 L10 44 V20 Z" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>
+        <path d="M32 18c-6 5-9 9-9 14a9 9 0 0018 0c0-5-3-9-9-14z" fill="currentColor" opacity=".85"/>
+        <path d="M32 46v-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+      </svg>
+      <h1 data-i18n="title">تحدي الاستدامة</h1>
+    </div>
+
+    <form id="start-form" autocomplete="off">
+      <label class="field-label" for="player-name" data-i18n="nameLabel">اسمك</label>
+      <!-- Long enough for the admin address; player names are still held to
+           24 characters, checked in app.js and again on the server. -->
+      <input id="player-name" type="text" maxlength="48" required
+             data-i18n-ph="namePlaceholder" placeholder="اكتب اسمك هنا">
+      <p id="name-error" class="name-error" role="alert"></p>
+
+      <label class="field-label field-block" data-i18n="levelLabel">المستوى</label>
+      <div class="level-row" id="level-row" role="radiogroup">
+        <button type="button" class="level active" data-level="easy"   data-i18n="lvlEasy">سهل</button>
+        <button type="button" class="level"        data-level="medium" data-i18n="lvlMedium">متوسط</button>
+        <button type="button" class="level"        data-level="hard"   data-i18n="lvlHard">صعب</button>
+      </div>
+
+      <button type="submit" id="start-btn" class="btn-primary">
+        <span data-i18n="start">ابدأ</span>
+        <span class="well" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="M3 8h9M8.5 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      </button>
+    </form>
+
+    <button id="to-leaderboard" class="btn-ghost" type="button" data-i18n="leaderboard">لوحة المتصدرين</button>
+  </div>
+</section>
+
+<!-- ---------- QUESTION ---------- -->
+<section id="screen-quiz" class="screen">
+  <header class="quiz-top">
+    <span class="readout"><span class="k" data-i18n="kQuestion">سؤال</span><span class="v" id="q-counter">01/10</span></span>
+    <span class="readout"><span class="k" data-i18n="kTime">وقت</span><span class="v" id="q-clock">20</span></span>
+    <span class="readout score"><span class="k" data-i18n="kScore">نقاط</span><span class="v" id="q-score">0</span></span>
+  </header>
+
+  <div class="timer-track"><div class="timer-fill" id="timer-fill"></div></div>
+
+  <div class="stage">
+  <div class="q-body">
+    <span class="q-meta"><span id="q-difficulty"></span><i class="sep"></i><span class="worth" id="q-worth"></span></span>
+    <h2 id="q-text"></h2>
+  </div>
+
+  <div class="answers" id="answers"></div>
+  </div>
+</section>
+
+<!-- ---------- FEEDBACK ---------- -->
+<section id="screen-feedback" class="screen feedback">
+  <div class="fb-inner">
+    <svg class="fb-icon" id="fb-icon" viewBox="0 0 48 48" aria-hidden="true"></svg>
+    <h2 id="fb-title"></h2>
+    <p id="fb-correct" class="fb-correct"></p>
+    <p class="fb-points" id="fb-points"></p>
+  </div>
+</section>
+
+<!-- ---------- RESULT ---------- -->
+<section id="screen-result" class="screen">
+  <div class="result-inner">
+    <p class="result-label" data-i18n="finalScore">نتيجتك النهائية</p>
+    <p class="result-score" id="result-score">0</p>
+    <p class="result-outof" id="result-outof"></p>
+    <p class="result-meta" id="result-meta"></p>
+    <p class="result-rank" id="result-rank"></p>
+    <button id="result-leaderboard" class="btn-primary" type="button" data-i18n="leaderboard">لوحة المتصدرين</button>
+    <button id="result-again" class="btn-ghost" type="button" data-i18n="playAgain">لاعب جديد</button>
+  </div>
+</section>
+
+<!-- ---------- LEADERBOARD ---------- -->
+<section id="screen-leaderboard" class="screen">
+  <div class="lb-inner">
+    <h2 data-i18n="top10">أفضل ١٠</h2>
+    <div class="lb-tabs" id="lb-tabs" role="tablist">
+      <button type="button" class="lb-tab active" data-level="easy"   data-i18n="lvlEasy">سهل</button>
+      <button type="button" class="lb-tab"        data-level="medium" data-i18n="lvlMedium">متوسط</button>
+      <button type="button" class="lb-tab"        data-level="hard"   data-i18n="lvlHard">صعب</button>
+    </div>
+    <ol class="lb-list" id="lb-list"></ol>
+    <p class="lb-empty" id="lb-empty" data-i18n="noScores">ما في نتائج بعد</p>
+    <button id="lb-back" class="btn-primary" type="button" data-i18n="back">رجوع</button>
+  </div>
+</section>
+
+<!-- ---------- ADMIN PIN ---------- -->
+<!-- Reached only by holding the logo for 2.5s, or Ctrl+Shift+A. Visitors never see an entry point. -->
+<div id="pin-panel" class="admin-panel" hidden>
+  <div class="admin-card">
+    <h3 data-i18n="enterPin">رمز الإدارة</h3>
+    <div class="pin-dots" id="pin-dots"><i></i><i></i><i></i><i></i></div>
+    <p class="pin-error" id="pin-error"></p>
+    <div class="keypad" id="keypad">
+      <button type="button" data-k="1">1</button>
+      <button type="button" data-k="2">2</button>
+      <button type="button" data-k="3">3</button>
+      <button type="button" data-k="4">4</button>
+      <button type="button" data-k="5">5</button>
+      <button type="button" data-k="6">6</button>
+      <button type="button" data-k="7">7</button>
+      <button type="button" data-k="8">8</button>
+      <button type="button" data-k="9">9</button>
+      <button type="button" data-k="clear">&#10005;</button>
+      <button type="button" data-k="0">0</button>
+      <button type="button" data-k="del">&#9003;</button>
+    </div>
+    <button id="pin-cancel" class="btn-ghost" type="button" data-i18n="close">إغلاق</button>
+  </div>
+</div>
+
+<!-- ---------- ADMIN ---------- -->
+<div id="admin-panel" class="admin-panel" hidden>
+  <div class="admin-card">
+    <h3 data-i18n="admin">إدارة</h3>
+
+    <div class="lb-tabs admin-tabs" id="admin-tabs" role="tablist">
+      <button type="button" class="lb-tab active" data-level="easy"   data-i18n="lvlEasy">سهل</button>
+      <button type="button" class="lb-tab"        data-level="medium" data-i18n="lvlMedium">متوسط</button>
+      <button type="button" class="lb-tab"        data-level="hard"   data-i18n="lvlHard">صعب</button>
+    </div>
+
+    <p class="admin-count" id="admin-count"></p>
+    <ol class="admin-list" id="admin-list"></ol>
+    <p class="admin-empty" id="admin-empty" data-i18n="boardEmpty">ما في نتائج بعد</p>
+
+    <button id="admin-export" class="btn-primary" type="button" data-i18n="exportCsv">تنزيل CSV</button>
+    <button id="admin-clear-level" class="btn-danger" type="button" data-i18n="clearLevel">مسح هذا المستوى</button>
+    <button id="admin-clear" class="btn-danger" type="button" data-i18n="clearAll">مسح كل النتائج</button>
+    <button id="admin-close" class="btn-ghost" type="button" data-i18n="close">إغلاق</button>
+  </div>
+</div>
+
+<script src="questions.js"></script>
+<script src="app.js"></script>
+<script src="studio.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "name": "kisr-quiz",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Booth quiz for the KISR summer program",
+  "scripts": {
+    "start": "node server.js",
+    "qr": "node make-qr.js"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^8.1.0"
+  }
+}

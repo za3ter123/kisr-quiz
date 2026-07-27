@@ -1,0 +1,814 @@
+/* ============================================================
+   KISR Sustainability Challenge
+
+   Aesthetic: research instrument. The screen should read as a
+   readout on lab equipment — hairline structure, monospaced data,
+   one accent, a lot of air — rather than a quiz game. Deliberately
+   no four-colour answer tiles: uniform machined cards with letter
+   indices carry far more institutional weight.
+   ============================================================ */
+
+:root {
+  /* Ink — deep navy rather than black, so the screen reads cool and
+     instrument-like instead of flatly dark. */
+  --ink-900: #05080f;
+  --ink-800: #090e1a;
+  --ink-700: #101728;
+  --ink-600: #18213a;
+
+  --paper: #eef2fa;
+  --muted: #7f8da8;
+  --muted-dim: #55617a;
+
+  /* Sampled from the KISR logo, which runs a gradient from deep blue to
+     cyan. Gold is kept only for first place, where it is a universal signal. */
+  --accent: #20a8d0;
+  --accent-deep: #0058a0;
+  --accent-dim: #10577a;
+  --brass: #d3a94f;
+  --brass-dim: #6d5628;
+
+  --ok: #3fd39c;
+  --bad: #e05b6e;
+
+  --hair: rgba(190, 210, 240, .09);
+  --hair-strong: rgba(190, 210, 240, .22);
+
+  --mono: ui-monospace, "Cascadia Mono", Consolas, "SF Mono", monospace;
+  /* Poppins and Cairo are the families KISR uses on their own site. */
+  --sans: "Poppins", "Cairo", "Segoe UI", Tahoma, sans-serif;
+  --sans-ar: "Cairo", "Poppins", "Segoe UI", Tahoma, sans-serif;
+
+  /* Background wash and texture, all adjustable from the studio. */
+  --glow-a: #0a3b63;
+  --glow-b: #06344a;
+  --grid-line: rgba(190, 210, 240, .09);
+  --grid-size: 68px;
+  --grain: .05;
+  --wash: .75;
+
+  --ease: cubic-bezier(.32, .72, 0, 1);
+  --r-lg: 22px;
+  --r-md: 14px;
+}
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; margin: 0; }
+
+html[dir="rtl"] body { font-family: var(--sans-ar); }
+
+body {
+  font-family: var(--sans);
+  color: var(--paper);
+  background: var(--ink-900);
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Plotting grid + horizon glow. This is the memorable anchor: the
+   whole interface sits on graph paper, which no quiz app does. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  background:
+    linear-gradient(var(--grid-line) 1px, transparent 1px) 0 0 / 100% var(--grid-size),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px) 0 0 / var(--grid-size) 100%,
+    radial-gradient(90% 60% at 50% -10%, var(--glow-a) 0%, transparent 60%),
+    radial-gradient(70% 50% at 50% 110%, var(--glow-b) 0%, transparent 65%),
+    var(--ink-900);
+  opacity: var(--wash);
+  mask-image: radial-gradient(120% 100% at 50% 35%, #000 45%, transparent 100%);
+}
+
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: var(--grain);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ---------- shared type ---------- */
+.eyebrow {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .28em;
+  text-transform: uppercase;
+  color: var(--muted-dim);
+}
+html[dir="rtl"] .eyebrow { letter-spacing: .12em; }
+
+.data {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/* ---------- screens ---------- */
+.screen {
+  position: fixed;
+  inset: 0;
+  display: none;
+  padding: clamp(18px, 4vw, 44px);
+  overflow-y: auto;
+}
+.screen.active { display: flex; }
+
+/* ---------- home ---------- */
+.home-inner {
+  margin: auto;
+  width: min(500px, 100%);
+  text-align: center;
+}
+
+.brand-mark {
+  width: 64px;
+  height: 64px;
+  color: var(--accent);
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.brand h1 {
+  font-size: clamp(30px, 6.6vw, 44px);
+  font-weight: 700;
+  letter-spacing: -.02em;
+  margin: 14px 0 40px;
+}
+
+.field-label {
+  display: block;
+  text-align: start;
+  margin: 0 0 10px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .24em;
+  text-transform: uppercase;
+  color: var(--muted-dim);
+}
+html[dir="rtl"] .field-label {
+  font-family: var(--sans);
+  font-size: 12px;
+  letter-spacing: .06em;
+}
+
+/* One outline only. Matches the level row directly below it. */
+#player-name {
+  width: 100%;
+  padding: 17px 20px;
+  font-family: inherit;
+  font-size: 19px;
+  color: var(--paper);
+  background: var(--ink-800);
+  border: 1px solid var(--hair);
+  border-radius: var(--r-md);
+  outline: none;
+  transition: border-color .35s var(--ease), box-shadow .35s var(--ease);
+}
+#player-name:focus {
+  border-color: var(--accent-dim);
+  box-shadow: 0 0 0 1px var(--accent-dim), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+#player-name::placeholder { color: var(--muted-dim); }
+
+.name-error {
+  min-height: 20px;
+  margin: 9px 2px 0;
+  text-align: start;
+  font-size: 14px;
+  color: var(--bad);
+  opacity: 0;
+  transition: opacity .3s var(--ease);
+}
+.name-error.visible { opacity: 1; }
+
+.field-block { margin-top: 26px; }
+
+/* ---------- segmented controls (level + leaderboard tabs) ---------- */
+.level-row, .lb-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  padding: 5px;
+  border: 1px solid var(--hair);
+  border-radius: var(--r-md);
+  background: rgba(255, 255, 255, .015);
+}
+
+.level, .lb-tab {
+  padding: 13px 4px;
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+  background: transparent;
+  border: none;
+  border-radius: calc(var(--r-md) - 6px);
+  cursor: pointer;
+  transition: color .35s var(--ease), background-color .35s var(--ease);
+}
+.level.active, .lb-tab.active {
+  color: var(--ink-900);
+  background: var(--paper);
+}
+
+/* ---------- buttons ---------- */
+.btn-primary, .btn-ghost, .btn-danger {
+  position: relative;
+  width: 100%;
+  padding: 18px 24px;
+  margin-top: 14px;
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: transform .35s var(--ease), background-color .35s var(--ease),
+              border-color .35s var(--ease), color .35s var(--ease);
+}
+.btn-primary {
+  color: var(--ink-900);
+  background: var(--paper);
+}
+.btn-ghost {
+  color: var(--muted);
+  background: transparent;
+  border-color: var(--hair);
+}
+.btn-danger { color: #fff; background: #8e2b38; }
+.btn-primary:active, .btn-ghost:active, .btn-danger:active { transform: scale(.985); }
+.btn-primary[disabled] { opacity: .5; }
+
+/* Nested icon well, flush inside the pill. */
+.btn-primary .well {
+  position: absolute;
+  inset-inline-end: 7px;
+  top: 50%;
+  translate: 0 -50%;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: rgba(5, 8, 15, .09);
+  transition: transform .35s var(--ease), background-color .35s var(--ease);
+}
+.btn-primary:hover .well { background: rgba(5, 8, 15, .16); transform: translateX(2px); }
+html[dir="rtl"] .btn-primary:hover .well { transform: translateX(-2px); }
+.btn-primary .well svg { width: 15px; height: 15px; }
+html[dir="rtl"] .btn-primary .well svg { transform: scaleX(-1); }
+
+
+/* ---------- language switch ---------- */
+.lang-switch {
+  position: fixed;
+  top: 20px;
+  inset-inline-end: 20px;
+  z-index: 5;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--hair-strong);
+  border-radius: 999px;
+  background: rgba(9, 14, 26, .8);
+  backdrop-filter: blur(10px);
+}
+
+.lang-opt {
+  min-height: 40px;
+  padding: 0 18px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+  background: transparent;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color .35s var(--ease), background-color .35s var(--ease);
+}
+.lang-opt.active {
+  color: #04121c;
+  background: var(--accent);
+}
+
+/* ---------- quiz ---------- */
+#screen-quiz { flex-direction: column; }
+
+.quiz-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-bottom: 12px;
+}
+
+.readout {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.readout .k {
+  font-size: 9px;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  color: var(--muted-dim);
+}
+.readout .v { font-size: 17px; color: var(--paper); }
+.readout.score .v { color: var(--accent); }
+
+/* A hairline that depletes, not a fat progress bar. */
+.timer-track {
+  position: relative;
+  height: 1px;
+  background: var(--hair);
+}
+.timer-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100%;
+  background: var(--accent);
+  box-shadow: 0 0 12px var(--accent-dim);
+  transition: background-color .4s var(--ease);
+}
+html[dir="rtl"] .timer-fill { inset: 0 0 0 auto; }
+.timer-fill.warn { background: var(--brass); box-shadow: 0 0 12px var(--brass-dim); }
+.timer-fill.danger { background: var(--bad); box-shadow: 0 0 12px #5c1f2a; }
+
+/* Question and answers travel together as one optically centred block,
+   so tall screens don't open a hole under the header. */
+.stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(28px, 6vh, 64px);
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding-bottom: 2vh;
+}
+
+.q-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  text-align: center;
+  padding: 0 6px;
+}
+
+.q-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .24em;
+  text-transform: uppercase;
+  color: var(--muted-dim);
+}
+.q-meta .sep { width: 3px; height: 3px; border-radius: 50%; background: var(--muted-dim); }
+.q-meta .worth { color: var(--brass); }
+
+#q-text {
+  margin: 0;
+  max-width: 940px;
+  font-size: clamp(23px, 4.4vw, 40px);
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -.01em;
+}
+
+/* ---------- answers ---------- */
+.answers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.answer {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 84px;
+  padding: 16px 20px;
+  font-family: inherit;
+  font-size: clamp(16px, 2.3vw, 20px);
+  font-weight: 500;
+  text-align: start;
+  color: var(--paper);
+  background: var(--ink-800);
+  border: 1px solid var(--hair);
+  border-radius: var(--r-md);
+  cursor: pointer;
+  transition: transform .35s var(--ease), border-color .35s var(--ease),
+              background-color .35s var(--ease), opacity .4s var(--ease);
+}
+.answer:hover { border-color: var(--hair-strong); background: var(--ink-700); }
+.answer:active { transform: scale(.99); }
+
+/* The index chip is the only ornament, and it carries the letter
+   rather than a colour, so all four options stay equal until answered. */
+.answer .idx {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--hair-strong);
+  border-radius: 9px;
+  font-family: var(--mono);
+  font-size: 14px;
+  color: var(--muted);
+  transition: color .35s var(--ease), border-color .35s var(--ease),
+              background-color .35s var(--ease);
+}
+.answer .label { flex: 1; }
+
+.answers.locked .answer { pointer-events: none; }
+.answers.locked .answer.dim { opacity: .28; }
+
+.answer.reveal {
+  border-color: var(--ok);
+  background: rgba(63, 211, 156, .09);
+}
+.answer.reveal .idx { color: var(--ink-900); background: var(--ok); border-color: var(--ok); }
+
+.answer.missed {
+  border-color: var(--bad);
+  background: rgba(224, 91, 110, .09);
+  opacity: 1;
+}
+.answer.missed .idx { color: #fff; background: var(--bad); border-color: var(--bad); }
+
+/* ---------- feedback ---------- */
+.feedback { align-items: center; justify-content: center; }
+.fb-inner { text-align: center; }
+.fb-icon { width: 70px; height: 70px; }
+#fb-title {
+  margin: 18px 0 8px;
+  font-size: clamp(26px, 5vw, 40px);
+  font-weight: 600;
+  letter-spacing: -.01em;
+}
+.fb-correct { margin: 0 0 14px; font-size: 17px; line-height: 1.6; color: var(--muted); }
+.fb-points {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+  unicode-bidi: isolate;
+  color: var(--accent);
+}
+.feedback.bad .fb-points { color: var(--muted-dim); }
+
+/* ---------- result ---------- */
+.result-inner { margin: auto; text-align: center; width: min(460px, 100%); }
+.result-label {
+  margin: 0 0 18px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .28em;
+  text-transform: uppercase;
+  color: var(--muted-dim);
+}
+html[dir="rtl"] .result-label { font-family: var(--sans); font-size: 13px; letter-spacing: .05em; text-transform: none; }
+
+.result-score {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: clamp(70px, 19vw, 116px);
+  font-weight: 600;
+  line-height: .95;
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+  unicode-bidi: isolate;
+  background: linear-gradient(160deg, #56c6e8, var(--accent) 45%, var(--accent-deep));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.result-outof {
+  margin: 6px 0 0;
+  font-family: var(--mono);
+  font-size: 15px;
+  letter-spacing: .2em;
+  direction: ltr;
+  unicode-bidi: isolate;
+  color: var(--muted-dim);
+}
+.result-meta { margin: 22px 0 4px; font-size: 15px; color: var(--muted); }
+.result-rank {
+  margin: 0 0 28px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--brass);
+}
+
+/* ---------- leaderboard ---------- */
+.lb-inner { margin: auto; width: min(540px, 100%); }
+.lb-inner h2 {
+  margin: 0 0 20px;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: .3em;
+  text-transform: uppercase;
+  color: var(--muted-dim);
+}
+html[dir="rtl"] .lb-inner h2 { font-family: var(--sans); font-size: 15px; letter-spacing: .06em; }
+
+.lb-tabs { margin-bottom: 18px; }
+
+.lb-list { list-style: none; padding: 0; margin: 0; counter-reset: rank; }
+.lb-list li {
+  counter-increment: rank;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 15px 18px;
+  border-bottom: 1px solid var(--hair);
+}
+.lb-list li::before {
+  content: counter(rank, decimal-leading-zero);
+  flex: 0 0 auto;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted-dim);
+}
+.lb-list li:nth-child(1) { border-bottom-color: var(--brass-dim); }
+.lb-list li:nth-child(1)::before { color: var(--brass); }
+.lb-list li:nth-child(1) .lb-score { color: var(--brass); }
+.lb-list li.me { background: rgba(70, 200, 192, .07); }
+
+.lb-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; }
+.lb-time {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted-dim);
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.lb-score {
+  font-family: var(--mono);
+  font-size: 17px;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+  unicode-bidi: isolate;
+  min-width: 42px;
+  text-align: end;
+}
+.lb-empty {
+  padding: 34px 0;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+  color: var(--muted-dim);
+}
+html[dir="rtl"] .lb-empty { font-family: var(--sans); font-size: 14px; letter-spacing: 0; text-transform: none; }
+
+/* ---------- admin ---------- */
+.admin-panel {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(5, 8, 15, .82);
+  backdrop-filter: blur(6px);
+}
+.admin-panel[hidden] { display: none; }
+
+.admin-card {
+  width: min(360px, 100%);
+  padding: 28px;
+  background: var(--ink-800);
+  border: 1px solid var(--hair-strong);
+  border-radius: var(--r-lg);
+}
+.admin-card h3 {
+  margin: 0 0 6px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: .28em;
+  text-transform: uppercase;
+  color: var(--muted-dim);
+}
+html[dir="rtl"] .admin-card h3 { font-family: var(--sans); font-size: 15px; letter-spacing: .05em; }
+.admin-count {
+  margin: 0 0 12px;
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+html[dir="rtl"] .admin-count {
+  font-family: var(--sans);
+  font-size: 13px;
+  letter-spacing: .02em;
+  text-transform: none;
+}
+
+.admin-tabs { margin: 4px 0 14px; }
+
+/* The whole board, not a top ten — it has to scroll on a phone. */
+.admin-list {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  max-height: 42vh;
+  overflow-y: auto;
+}
+.admin-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 4px 9px 10px;
+  border-bottom: 1px solid var(--hair);
+}
+.admin-list li:last-child { border-bottom: 0; }
+
+.admin-rank {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted-dim);
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+}
+.admin-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 14.5px;
+  color: var(--paper);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.admin-score {
+  font-family: var(--mono);
+  font-size: 14px;
+  color: var(--brass);
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+}
+
+.admin-del {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--muted-dim);
+  background: none;
+  border: 1px solid var(--hair);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: color .25s var(--ease), border-color .25s var(--ease);
+}
+.admin-del:hover { color: var(--bad); border-color: var(--bad); }
+
+.admin-empty {
+  margin: 0 0 14px;
+  padding: 18px 0;
+  text-align: center;
+  font-size: 13.5px;
+  color: var(--muted-dim);
+}
+
+.admin-card .btn-danger { margin-top: 8px; }
+
+/* Clearing one board and clearing all three are very different acts, so
+   only the irreversible-for-the-whole-day one gets the solid red. */
+#admin-clear-level {
+  color: var(--bad);
+  background: none;
+  border: 1px solid var(--bad);
+}
+
+.pin-dots { display: flex; justify-content: center; gap: 14px; margin: 20px 0 6px; }
+.pin-dots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1px solid var(--hair-strong);
+  transition: background-color .2s var(--ease), border-color .2s var(--ease);
+}
+.pin-dots i.on { background: var(--brass); border-color: var(--brass); }
+
+.pin-error { min-height: 22px; margin: 0; text-align: center; font-size: 13px; color: var(--bad); }
+.pin-panel-shake { animation: shake .3s var(--ease); }
+@keyframes shake { 25% { transform: translateX(-7px); } 75% { transform: translateX(7px); } }
+
+.keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+.keypad button {
+  padding: 17px 0;
+  font-family: var(--mono);
+  font-size: 19px;
+  color: var(--paper);
+  background: transparent;
+  border: 1px solid var(--hair);
+  border-radius: 11px;
+  cursor: pointer;
+  transition: background-color .25s var(--ease);
+}
+.keypad button:active { background: var(--ink-700); }
+
+/* ---------- entrances ---------- */
+.screen.active .home-inner,
+.screen.active .result-inner,
+.screen.active .lb-inner,
+.screen.active .fb-inner { animation: rise .7s var(--ease) both; }
+.screen.active .answer { animation: rise .5s var(--ease) both; }
+.screen.active .answer:nth-child(2) { animation-delay: .05s; }
+.screen.active .answer:nth-child(3) { animation-delay: .1s; }
+.screen.active .answer:nth-child(4) { animation-delay: .15s; }
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen.active * { animation: none !important; }
+}
+
+@media (max-width: 540px) {
+  .answers { grid-template-columns: 1fr; gap: 8px; }
+  .answer { min-height: 68px; padding: 14px 16px; }
+  .answer .idx { width: 30px; height: 30px; }
+}
+
+/* ---------- Arabic overrides ----------
+   The monospace micro-caps that give the English readouts their
+   instrument feel are unreadable in Arabic at that size, so Arabic
+   gets the sans face a couple of steps larger with normal tracking. */
+html[dir="rtl"] .readout .k,
+html[dir="rtl"] .q-meta,
+html[dir="rtl"] .result-outof {
+  font-family: var(--sans);
+  font-size: 12px;
+  letter-spacing: .02em;
+  text-transform: none;
+}
+html[dir="rtl"] .q-meta { font-size: 13px; }
+html[dir="rtl"] .keypad button { font-family: var(--mono); }
+
+#lb-back { margin-top: 28px; }
+
+/* ---------- background options (data-bg on <html>) ---------- */
+/* Default is the plotting grid defined on body::before above. */
+
+html[data-bg="plain"] body::before {
+  background: var(--ink-900);
+  mask-image: none;
+}
+
+html[data-bg="glow"] body::before {
+  background:
+    radial-gradient(90% 60% at 50% -10%, var(--glow-a) 0%, transparent 60%),
+    radial-gradient(70% 50% at 50% 110%, var(--glow-b) 0%, transparent 65%),
+    var(--ink-900);
+}
+
+html[data-bg="dots"] body::before {
+  background:
+    radial-gradient(var(--grid-line) 1.2px, transparent 1.2px) 0 0 / var(--grid-size) var(--grid-size),
+    radial-gradient(90% 60% at 50% -10%, var(--glow-a) 0%, transparent 60%),
+    radial-gradient(70% 50% at 50% 110%, var(--glow-b) 0%, transparent 65%),
+    var(--ink-900);
+}
+
+html[data-bg="lines"] body::before {
+  background:
+    repeating-linear-gradient(115deg, var(--grid-line) 0 1px, transparent 1px var(--grid-size)),
+    radial-gradient(90% 60% at 50% -10%, var(--glow-a) 0%, transparent 60%),
+    radial-gradient(70% 50% at 50% 110%, var(--glow-b) 0%, transparent 65%),
+    var(--ink-900);
+}
+
+html[data-bg="rings"] body::before {
+  background:
+    repeating-radial-gradient(circle at 50% 42%, var(--grid-line) 0 1px, transparent 1px 90px),
+    radial-gradient(90% 60% at 50% -10%, var(--glow-a) 0%, transparent 60%),
+    radial-gradient(70% 50% at 50% 110%, var(--glow-b) 0%, transparent 65%),
+    var(--ink-900);
+}
