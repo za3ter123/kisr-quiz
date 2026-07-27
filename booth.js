@@ -23,6 +23,7 @@ const CLOUDFLARED = [
   "C:/Program Files/cloudflared/cloudflared.exe",
 ].find((p) => fs.existsSync(p)) || "cloudflared";
 
+const GH = process.platform === "win32" ? "gh.exe" : "gh";
 const URL_RE = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/;
 let publicUrl = null;
 let signOpened = false;
@@ -39,6 +40,27 @@ server.on("exit", (code) => {
 });
 
 // ---------- the public tunnel ----------
+// The permanently hosted copy of the game reads this file to find today's
+// booth. Publishing it means one printed QR code can point at the permanent
+// address forever and still reach the live, shared board.
+const REPO = "za3ter123/kisr-quiz";
+function publishAddress(url) {
+  const body = JSON.stringify({
+    message: `booth is at ${url}`,
+    content: Buffer.from(JSON.stringify({ url }, null, 2)).toString("base64"),
+  });
+  const read = spawnSync(GH, ["api", `repos/${REPO}/contents/backend.json`, "--jq", ".sha"],
+    { encoding: "utf8" });
+  const args = ["api", `repos/${REPO}/contents/backend.json`, "-X", "PUT", "--input", "-"];
+  const payload = read.status === 0 && read.stdout.trim()
+    ? JSON.stringify({ ...JSON.parse(body), sha: read.stdout.trim() })
+    : body;
+  const put = spawnSync(GH, args, { input: payload, encoding: "utf8" });
+  console.log(put.status === 0
+    ? `  Published this address for the permanent site.`
+    : `  (could not publish the address: ${(put.stderr || "").trim().slice(0, 80)})`);
+}
+
 function writeSign(url) {
   const done = spawnSync(process.execPath, [path.join(__dirname, "make-qr.js"), url], {
     cwd: __dirname,
@@ -59,6 +81,7 @@ function startTunnel() {
     const first = publicUrl === null && !signOpened;
     publicUrl = found[0];
     writeSign(publicUrl);
+    publishAddress(publicUrl);
     console.log(`  Booth is live at ${publicUrl}`);
     console.log(`  Show qr.html fullscreen for visitors to scan.\n`);
     // Only on the first connect. A reconnect rewrites the same file and

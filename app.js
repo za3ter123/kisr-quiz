@@ -189,21 +189,55 @@ function escapeHtml(s) {
 //            every phone, and names are unique across all of them.
 //  Offline = plain static hosting. Board lives in this browser only.
 // ============================================================
+// Where the permanently hosted copy looks to find a running booth. The booth
+// writes its current address here when it starts, so one printed QR code can
+// point at the permanent site forever and still reach the live board.
+const POINTER_URL =
+  "https://raw.githubusercontent.com/za3ter123/kisr-quiz/main/backend.json";
+
 const Backend = {
   online: false,
+  base: "",   // "" means this same site is the server
+
+  api(path) {
+    return this.base ? `${this.base}/${path}` : path;
+  },
+
+  async reachable(base) {
+    const url = base ? `${base}/api/leaderboard?level=easy` : "api/leaderboard?level=easy";
+    try {
+      const res = await fetch(url, { cache: "no-store" });
+      return res.ok && (res.headers.get("content-type") || "").includes("json");
+    } catch {
+      return false;
+    }
+  },
 
   async detect() {
-    try {
-      const res = await fetch("api/leaderboard?level=easy", { cache: "no-store" });
-      this.online = res.ok && (res.headers.get("content-type") || "").includes("json");
-    } catch {
-      this.online = false;
+    // Served by the booth itself: nothing to look up.
+    if (await this.reachable("")) {
+      this.base = "";
+      this.online = true;
+      return true;
     }
-    return this.online;
+    // Otherwise ask where the booth is today. Cache-busted, because the
+    // answer changes every time the booth restarts.
+    try {
+      const res = await fetch(`${POINTER_URL}?t=${Date.now()}`, { cache: "no-store" });
+      const pointer = res.ok ? await res.json() : null;
+      if (pointer && pointer.url && await this.reachable(pointer.url)) {
+        this.base = pointer.url;
+        this.online = true;
+        return true;
+      }
+    } catch { /* no booth running: this device keeps its own board */ }
+    this.base = "";
+    this.online = false;
+    return false;
   },
 
   async post(route, body) {
-    const res = await fetch(route, {
+    const res = await fetch(this.api(route), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body || {}),
@@ -233,7 +267,7 @@ const Backend = {
   // `full` asks for the whole board rather than the visitors' top ten.
   async top(level, full) {
     if (this.online) {
-      const url = `api/leaderboard?level=${encodeURIComponent(level)}${full ? "&all=1" : ""}`;
+      const url = this.api(`api/leaderboard?level=${encodeURIComponent(level)}${full ? "&all=1" : ""}`);
       const data = await (await fetch(url, { cache: "no-store" })).json();
       return { top: data.top || [], count: data.count || 0, allCount: data.allCount || 0 };
     }
@@ -640,7 +674,7 @@ function resetToHome() {
 // ============================================================
 async function exportCsv() {
   if (Backend.online) {
-    window.location.href = "api/export.csv";
+    window.location.href = Backend.api("api/export.csv");
     return;
   }
   const rows = Backend.localScores().sort((a, b) => b.score - a.score || a.ts - b.ts);

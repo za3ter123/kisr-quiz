@@ -6,6 +6,7 @@
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
+const backup = require("./backup.js");
 
 const PORT = Number(process.env.PORT) || 4173;
 const ROOT = __dirname;
@@ -43,6 +44,13 @@ function writeData(data) {
   const tmp = DATA_FILE + ".tmp";
   fs.writeFileSync(tmp, JSON.stringify(data, null, 2), "utf8");
   fs.renameSync(tmp, DATA_FILE); // atomic, so a crash mid-write can't corrupt the board
+
+  // Then send a copy to GitHub, so losing the laptop does not lose the day.
+  // Deliberately fire-and-forget: nobody's round waits on the network.
+  backup.schedule((r) => {
+    if (r && r.ok && r.created) console.log(`\n  Backup started: ${r.url}\n`);
+    else if (r && !r.ok) console.log(`  (backup skipped: ${r.why})`);
+  });
 }
 
 const LEVELS = ["easy", "medium", "hard"];
@@ -102,12 +110,37 @@ function sendJson(res, status, payload) {
   res.writeHead(status, {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
+    // The permanently hosted copy of the game lives on another origin and
+    // has to reach this board, so reads and score posts are open.
+    "Access-Control-Allow-Origin": "*",
   });
   res.end(body);
 }
 
+// Wiping a board is not something a stranger on the public site gets to do.
+// Requests carrying an Origin came from a browser on some other site; the
+// booth laptop's own tabs and the tunnel both hit us without one.
+const DESTRUCTIVE = ["/api/reset", "/api/delete"];
+const isForeign = (req, route) =>
+  DESTRUCTIVE.includes(route) && Boolean(req.headers.origin);
+
 async function handleApi(req, res, url) {
   const route = url.pathname;
+
+  // Browsers ask permission before a cross-site POST; answer once here.
+  if (req.method === "OPTIONS") {
+    res.writeHead(204, {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type",
+      "Access-Control-Max-Age": "86400",
+    });
+    return res.end();
+  }
+
+  if (isForeign(req, route)) {
+    return sendJson(res, 403, { ok: false, reason: "admin_is_booth_only" });
+  }
 
   if (route === "/api/leaderboard" && req.method === "GET") {
     const data = readData();
@@ -295,5 +328,17 @@ server.listen(PORT, "0.0.0.0", () => {
   console.log(`  On this laptop:  http://localhost:${PORT}`);
   lan.forEach((ip) => console.log(`  On phones:       http://${ip}:${PORT}`));
   console.log(`\n  Scores file:     ${DATA_FILE}`);
+
+  // A laptop that lost its scores folder pulls the last saved board back
+  // down rather than opening the booth on an empty leaderboard.
+  const ref = backup.readRef();
+  if (ref) console.log(`  Permanent copy:  ${ref.url}`);
+  if (!fs.existsSync(DATA_FILE) && ref) {
+    backup.restore().then((r) => {
+      console.log(r.ok
+        ? `  Restored the board from the permanent copy.`
+        : `  (nothing restored: ${r.why})`);
+    });
+  }
   console.log(`  Stop with Ctrl+C\n`);
 });
