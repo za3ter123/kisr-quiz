@@ -44,6 +44,9 @@ server.on("exit", (code) => {
 // booth. Publishing it means one printed QR code can point at the permanent
 // address forever and still reach the live, shared board.
 const REPO = "za3ter123/kisr-quiz";
+// The sign points here, not at the tunnel. This address never changes, so
+// the code can be printed once; the site looks up today's booth by itself.
+const SITE_URL = "https://za3ter123.github.io/kisr-quiz/";
 function publishAddress(url) {
   const body = JSON.stringify({
     message: `booth is at ${url}`,
@@ -80,10 +83,11 @@ function startTunnel() {
     if (!found || found[0] === publicUrl) return;
     const first = publicUrl === null && !signOpened;
     publicUrl = found[0];
-    writeSign(publicUrl);
     publishAddress(publicUrl);
-    console.log(`  Booth is live at ${publicUrl}`);
-    console.log(`  Show qr.html fullscreen for visitors to scan.\n`);
+    if (first) writeSign(SITE_URL);
+    console.log(`  Visitors scan:   ${SITE_URL}`);
+    console.log(`  This booth:      ${publicUrl}`);
+    console.log(`  Show qr.html fullscreen, or print it once — it does not change.\n`);
     // Only on the first connect. A reconnect rewrites the same file and
     // the already-open sign reloads itself.
     if (first) {

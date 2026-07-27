@@ -78,9 +78,8 @@ const page = `<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- Shown fullscreen at the booth. If the tunnel reconnects on a new
-     address, booth.js rewrites this file and the sign picks it up. -->
-<meta http-equiv="refresh" content="20">
+<!-- The address on this sign is permanent, so nothing here needs to
+     refresh. Print it once, or show it fullscreen; both work all day. -->
 <title>KISR Quiz — QR</title>
 <link rel="stylesheet" href="fonts.css">
 <link rel="stylesheet" href="themes.css">

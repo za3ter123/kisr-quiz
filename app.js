@@ -63,6 +63,7 @@ const I18N = {
     clearLevelConfirm: (lv) => `تأكيد: مسح لوحة ${lv}؟`,
     deleteConfirm: (n) => `حذف ${n} من اللوحة؟`,
     onBoard: (n) => `${n} في اللوحة`,
+    localOnly: "هذي نتائجك على هذا الجهاز فقط — البوث مو شغال",
     noQuestions: "ما في أسئلة بهذا المستوى",
   },
   en: {
@@ -106,6 +107,7 @@ const I18N = {
     clearLevelConfirm: (lv) => `Confirm: erase the ${lv} board?`,
     deleteConfirm: (n) => `Remove ${n} from the board?`,
     onBoard: (n) => `${n} on the board`,
+    localOnly: "These are this device only — the booth is not running",
     noQuestions: "No questions at this level",
   },
 };
@@ -597,6 +599,11 @@ async function renderLeaderboard(level) {
     })
     .join("");
   $("lb-empty").style.display = top.length ? "none" : "block";
+
+  // With no booth running there is nowhere shared to put a score, so this
+  // board is only what this phone has done. Say so here rather than let
+  // someone assume they are competing when they are not.
+  $("lb-local").style.display = Backend.online ? "none" : "block";
 }
 
 // ============================================================
