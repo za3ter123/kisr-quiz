@@ -373,4 +373,60 @@ function toSvg(text, { quietZone = 4 } = {}) {
     `<path d="${path}" fill="#000"/></svg>`;
 }
 
-module.exports = { encodeQR, toSvg };
+// Renders the matrix as a PNG. An SVG is right for printing, but a phone
+// cannot preview one and WhatsApp will not send it — so the shareable copy
+// has to be a PNG. Written by hand rather than pulling in a library: the
+// booth has to be able to regenerate this at the venue with no internet.
+function toPng(text, { quietZone = 4, target = 1000 } = {}) {
+  const zlib = require("node:zlib");
+  const { size, modules } = encodeQR(text);
+  const span = size + quietZone * 2;
+  const scale = Math.max(1, Math.round(target / span));
+  const px = span * scale;
+
+  // 8-bit greyscale, one filter byte per row, 0 = no filtering.
+  const raw = Buffer.alloc((px + 1) * px, 0xff);
+  for (let y = 0; y < px; y++) {
+    raw[y * (px + 1)] = 0;
+    const row = Math.floor(y / scale) - quietZone;
+    if (row < 0 || row >= size) continue;
+    for (let x = 0; x < px; x++) {
+      const col = Math.floor(x / scale) - quietZone;
+      if (col >= 0 && col < size && modules[row][col]) raw[y * (px + 1) + 1 + x] = 0x00;
+    }
+  }
+
+  const table = [];
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c >>> 0;
+  }
+  const crc = (buf) => {
+    let c = 0xffffffff;
+    for (const b of buf) c = table[(c ^ b) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const chunk = (type, data) => {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length);
+    const body = Buffer.concat([Buffer.from(type, "ascii"), data]);
+    const tail = Buffer.alloc(4);
+    tail.writeUInt32BE(crc(body));
+    return Buffer.concat([len, body, tail]);
+  };
+
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(px, 0);
+  ihdr.writeUInt32BE(px, 4);
+  ihdr[8] = 8;   // bit depth
+  ihdr[9] = 0;   // colour type: greyscale
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", ihdr),
+    chunk("IDAT", zlib.deflateSync(raw, { level: 9 })),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+module.exports = { encodeQR, toSvg, toPng };

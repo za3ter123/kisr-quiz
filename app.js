@@ -9,9 +9,11 @@ const CONFIG = {
   maxLeaderboard: 200,     // rows kept in offline storage (top 10 are shown)
   adminPin: "1234",        // hold the logo 2.5s (or Ctrl+Shift+A) then enter this
   adminHoldMs: 2500,
-  // Type this into the name box to open the admin panel. Lowercase it here;
-  // what the visitor types is lowercased before comparing.
-  adminName: "kisr-admin",
+  // Fingerprint of the address that opens the admin panel, rather than the
+  // address itself: the site is public, and a plain email in the source is
+  // an email in every scraper's list. Change it with:
+  //     node admin-trigger.js "whatever@you.want"
+  adminHash: "82bba40cba193ea8",
   maxNameLen: 24,          // must match MAX_NAME_LEN in server.js
 };
 
@@ -183,6 +185,20 @@ const ICON_BAD =
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+// Turns the admin address into a short fingerprint so the address itself
+// never appears in the page source. This is NOT a password — anything the
+// browser can check, a determined person can work out. It only keeps the
+// address away from scrapers and idle "view source". Actually clearing a
+// board is refused by the server unless the request comes from the booth.
+function adminFingerprint(s) {
+  let h1 = 0x811c9dc5, h2 = 5381;
+  for (let i = 0; i < s.length; i++) {
+    h1 = ((h1 ^ s.charCodeAt(i)) * 0x01000193) >>> 0;
+    h2 = ((h2 * 33) ^ s.charCodeAt(i)) >>> 0;
+  }
+  return h1.toString(16).padStart(8, "0") + h2.toString(16).padStart(8, "0");
 }
 
 // ============================================================
@@ -625,7 +641,7 @@ async function handleStart(event) {
 
   // Typing the admin address instead of a name opens the panel. It never
   // reaches the board and never claims the name, in either language.
-  if (name.toLowerCase() === CONFIG.adminName) {
+  if (adminFingerprint(name.toLowerCase()) === CONFIG.adminHash) {
     input.value = "";
     openAdmin();
     return;

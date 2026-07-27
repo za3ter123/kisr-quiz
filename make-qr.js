@@ -10,7 +10,7 @@
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { toSvg } = require("./qr.js");
+const { toSvg, toPng } = require("./qr.js");
 
 const PORT = Number(process.env.PORT) || 4173;
 
@@ -52,6 +52,7 @@ const url = process.argv[2] || lanUrl();
 const isLan = !process.argv[2];
 const svg = toSvg(url);
 fs.writeFileSync(path.join(__dirname, "qr.svg"), svg, "utf8");
+fs.writeFileSync(path.join(__dirname, "qr.png"), toPng(url));
 
 // The sign borrows the game's own theme, so the thing people scan and the
 // thing they land on look like one piece. Same file the app reads.
