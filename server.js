@@ -117,12 +117,20 @@ function sendJson(res, status, payload) {
   res.end(body);
 }
 
-// Wiping a board is not something a stranger on the public site gets to do.
-// Requests carrying an Origin came from a browser on some other site; the
-// booth laptop's own tabs and the tunnel both hit us without one.
+// Wiping a board is not something a stranger gets to do. Blocking by origin
+// was wrong — it locked out the admin using the hosted copy too. The PIN
+// lives here on the booth instead, never in the page source, so knowing it
+// is the thing that grants it rather than which address you came from.
+const PIN_FILE = path.join(ROOT, "data", "admin.json");
 const DESTRUCTIVE = ["/api/reset", "/api/delete"];
-const isForeign = (req, route) =>
-  DESTRUCTIVE.includes(route) && Boolean(req.headers.origin);
+
+function adminPin() {
+  try {
+    const saved = JSON.parse(fs.readFileSync(PIN_FILE, "utf8"));
+    if (saved && typeof saved.pin === "string" && saved.pin) return saved.pin;
+  } catch { /* fall through to the default below */ }
+  return "1234";
+}
 
 async function handleApi(req, res, url) {
   const route = url.pathname;
@@ -138,8 +146,19 @@ async function handleApi(req, res, url) {
     return res.end();
   }
 
-  if (isForeign(req, route)) {
-    return sendJson(res, 403, { ok: false, reason: "admin_is_booth_only" });
+  // Lets the panel check a PIN without having to destroy something to find
+  // out whether it was right.
+  if (route === "/api/admin-check" && req.method === "POST") {
+    const body = await readBody(req);
+    return sendJson(res, 200, { ok: String(body.pin || "") === adminPin() });
+  }
+
+  if (DESTRUCTIVE.includes(route)) {
+    const body = await readBody(req);
+    if (String(body.pin || "") !== adminPin()) {
+      return sendJson(res, 403, { ok: false, reason: "bad_pin" });
+    }
+    req.adminBody = body; // already consumed; hand it to the route below
   }
 
   if (route === "/api/leaderboard" && req.method === "GET") {
@@ -221,7 +240,7 @@ async function handleApi(req, res, url) {
   // Clearing one board must not touch the other two — each level has its
   // own giveaway, so easy can be wiped between sessions while hard stands.
   if (route === "/api/reset" && req.method === "POST") {
-    const body = await readBody(req);
+    const body = req.adminBody;
     if (!body.level) {
       writeData({ reserved: {}, scores: [] });
       return sendJson(res, 200, { ok: true, cleared: "all" });
@@ -239,7 +258,7 @@ async function handleApi(req, res, url) {
   // Removing one person also frees their name, so a misspelled entry can be
   // deleted and the same visitor can play again.
   if (route === "/api/delete" && req.method === "POST") {
-    const body = await readBody(req);
+    const body = req.adminBody;
     const level = cleanLevel(body.level);
     const slot = key(level, body.name || "");
     const data = readData();

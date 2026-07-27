@@ -822,3 +822,7 @@ html[data-bg="rings"] body::before {
   text-align: center;
   display: none;
 }
+
+/* The PIN pad can be summoned from inside the admin panel, so it has to
+   sit above it rather than behind. */
+#pin-panel { z-index: 11; }

@@ -190,8 +190,8 @@ function escapeHtml(s) {
 // Turns the admin address into a short fingerprint so the address itself
 // never appears in the page source. This is NOT a password — anything the
 // browser can check, a determined person can work out. It only keeps the
-// address away from scrapers and idle "view source". Actually clearing a
-// board is refused by the server unless the request comes from the booth.
+// address away from scrapers and idle "view source". Actually deleting or
+// clearing anything needs the PIN, which only the booth server ever holds.
 function adminFingerprint(s) {
   let h1 = 0x811c9dc5, h2 = 5381;
   for (let i = 0; i < s.length; i++) {
@@ -326,7 +326,7 @@ const Backend = {
   // No level clears everything; a level clears just that board, since each
   // one has its own giveaway and they end at different times.
   async reset(level) {
-    if (this.online) return this.post("api/reset", level ? { level } : {});
+    if (this.online) return this.post("api/reset", { pin: adminKey(), ...(level ? { level } : {}) });
     if (!level) {
       localStorage.removeItem(STORAGE_KEY);
       localStorage.removeItem(RESERVED_KEY);
@@ -342,7 +342,7 @@ const Backend = {
   // Removing someone frees their name too, so a typo can be deleted and the
   // same visitor can play that level again.
   async remove(level, name) {
-    if (this.online) return this.post("api/delete", { level, name });
+    if (this.online) return this.post("api/delete", { level, name, pin: adminKey() });
     const slot = `${level}|${nameKey(name)}`;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(
       this.localScores().filter((e) => `${e.level}|${nameKey(e.name)}` !== slot)));
@@ -792,13 +792,27 @@ function openAdmin() {
   $("admin-panel").hidden = false;
 }
 
+// The PIN the booth server checks. Held for this tab only, so walking away
+// from the laptop does not leave the panel armed on it forever.
+const adminKey = () => sessionStorage.getItem("kisr_admin_pin") || "";
+
+// Deleting and clearing need the PIN; viewing the board does not. If we do
+// not have it yet, ask once and carry on with whatever was being done.
+let pendingAdminAction = null;
+
+function withAdminPin(action) {
+  if (adminKey()) return action();
+  pendingAdminAction = action;
+  openPin();
+}
+
 function paintPinDots() {
   $("pin-dots").querySelectorAll("i").forEach((dot, i) => {
     dot.classList.toggle("on", i < pinEntry.length);
   });
 }
 
-function pressPinKey(k) {
+async function pressPinKey(k) {
   if (k === "clear") pinEntry = "";
   else if (k === "del") pinEntry = pinEntry.slice(0, -1);
   else if (pinEntry.length < CONFIG.adminPin.length) pinEntry += k;
@@ -807,9 +821,26 @@ function pressPinKey(k) {
 
   if (pinEntry.length < CONFIG.adminPin.length) return;
 
-  if (pinEntry === CONFIG.adminPin) {
+  // The booth decides, not this page — the PIN it checks against is never
+  // sent to the browser. With no booth running, fall back to the local one.
+  let good;
+  if (Backend.online) {
+    try {
+      good = (await Backend.post("api/admin-check", { pin: pinEntry })).ok === true;
+    } catch {
+      good = false;
+    }
+  } else {
+    good = pinEntry === CONFIG.adminPin;
+  }
+
+  if (good) {
+    sessionStorage.setItem("kisr_admin_pin", pinEntry);
     $("pin-panel").hidden = true;
-    openAdmin();
+    const next = pendingAdminAction;
+    pendingAdminAction = null;
+    if (next) next();
+    else openAdmin();
   } else {
     $("pin-error").textContent = t().wrongPin;
     const card = $("pin-panel").querySelector(".admin-card");
@@ -836,7 +867,10 @@ $("keypad").addEventListener("click", (e) => {
   const btn = e.target.closest("button");
   if (btn) pressPinKey(btn.dataset.k);
 });
-$("pin-cancel").addEventListener("click", () => { $("pin-panel").hidden = true; });
+$("pin-cancel").addEventListener("click", () => {
+  pendingAdminAction = null;
+  $("pin-panel").hidden = true;
+});
 $("admin-close").addEventListener("click", () => { $("admin-panel").hidden = true; });
 $("admin-export").addEventListener("click", exportCsv);
 
@@ -845,27 +879,42 @@ $("admin-tabs").addEventListener("click", (e) => {
   if (tab) renderAdmin(tab.dataset.level);
 });
 
-$("admin-list").addEventListener("click", async (e) => {
+// Every one of these can lose someone their place, so each reports back
+// rather than quietly doing nothing when the PIN is wrong.
+async function adminDo(work) {
+  const res = await work();
+  if (res && res.ok === false && res.reason === "bad_pin") {
+    sessionStorage.removeItem("kisr_admin_pin"); // stale: ask again next time
+    $("admin-count").textContent = t().wrongPin;
+    return;
+  }
+  renderAdmin();
+}
+
+$("admin-list").addEventListener("click", (e) => {
   const btn = e.target.closest(".admin-del");
   if (!btn) return;
   const name = btn.dataset.name;
   if (!confirm(t().deleteConfirm(name))) return;
-  await Backend.remove(adminLevel, name);
-  renderAdmin();
+  withAdminPin(() => adminDo(() => Backend.remove(adminLevel, name)));
 });
 
-$("admin-clear-level").addEventListener("click", async () => {
+$("admin-clear-level").addEventListener("click", () => {
   if (!confirm(t().clearLevelConfirm(t().diff[adminLevel]))) return;
-  await Backend.reset(adminLevel);
-  state.meKey = null;
-  renderAdmin();
+  withAdminPin(() => adminDo(async () => {
+    const res = await Backend.reset(adminLevel);
+    state.meKey = null;
+    return res;
+  }));
 });
 
-$("admin-clear").addEventListener("click", async () => {
+$("admin-clear").addEventListener("click", () => {
   if (!confirm(t().clearConfirm)) return;
-  await Backend.reset();
-  state.meKey = null;
-  renderAdmin();
+  withAdminPin(() => adminDo(async () => {
+    const res = await Backend.reset();
+    state.meKey = null;
+    return res;
+  }));
 });
 
 // ============================================================
