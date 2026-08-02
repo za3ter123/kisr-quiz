@@ -15,6 +15,10 @@ const CONFIG = {
   //     node admin-trigger.js "whatever@you.want"
   adminHash: "82bba40cba193ea8",
   maxNameLen: 24,          // must match MAX_NAME_LEN in server.js
+  // Two teams share one screen and answer in turn, so a round is twice as
+  // long in questions as it is in turns. Six each keeps a match to roughly
+  // five minutes, which is as long as a queue at the booth will wait.
+  versusPerTeam: 6,
 };
 
 const STORAGE_KEY = "kisr_quiz_scores_v1";
@@ -67,6 +71,21 @@ const I18N = {
     onBoard: (n) => `${n} في اللوحة`,
     localOnly: "هذي نتائجك على هذا الجهاز فقط — البوث مو شغال",
     noQuestions: "ما في أسئلة بهذا المستوى",
+    modeSolo: "لاعب واحد",
+    modeVersus: "فريقين",
+    teamsLabel: "أسماء الفرق",
+    team1: "الفريق الأول",
+    team2: "الفريق الثاني",
+    pause: "إيقاف مؤقت",
+    resume: "استئناف",
+    resetTimer: "تصفير الوقت",
+    paused: "الوقت موقوف",
+    turnOf: (n) => `دور ${n}`,
+    winnerIs: (n) => `فاز ${n}`,
+    tie: "تعادل",
+    rematch: "لعبة جديدة",
+    vsFinal: "النتيجة النهائية",
+    vsMeta: (q) => `${q} أسئلة لكل فريق`,
   },
   en: {
     title: "Sustainability Challenge",
@@ -111,6 +130,21 @@ const I18N = {
     onBoard: (n) => `${n} on the board`,
     localOnly: "These are this device only — the booth is not running",
     noQuestions: "No questions at this level",
+    modeSolo: "Single player",
+    modeVersus: "Two teams",
+    teamsLabel: "Team names",
+    team1: "Team 1",
+    team2: "Team 2",
+    pause: "Pause",
+    resume: "Resume",
+    resetTimer: "Reset timer",
+    paused: "Timer paused",
+    turnOf: (n) => `${n} to answer`,
+    winnerIs: (n) => `${n} wins`,
+    tie: "It's a tie",
+    rematch: "New game",
+    vsFinal: "Final score",
+    vsMeta: (q) => `${q} questions each`,
   },
 };
 
@@ -357,6 +391,7 @@ const Backend = {
 // ============================================================
 const state = {
   name: "",
+  mode: "solo",   // "solo" = one player on the board, "versus" = two teams
   level: "easy",
   deck: [],
   index: 0,
@@ -515,7 +550,9 @@ function answer(picked) {
   setTimeout(() => showFeedback(isCorrect, picked === null, q, gained), 550);
 }
 
-function showFeedback(isCorrect, timedOut, q, gained) {
+// Painting the verdict is the same whoever answered; only what happens
+// after it differs between one player and two teams.
+function paintFeedback(isCorrect, timedOut, q, gained) {
   const fb = $("screen-feedback");
   fb.className = "screen feedback active " + (isCorrect ? "good" : "bad");
   document.querySelectorAll(".screen").forEach((s) => {
@@ -526,6 +563,10 @@ function showFeedback(isCorrect, timedOut, q, gained) {
   $("fb-title").textContent = isCorrect ? t().correct : timedOut ? t().timeUp : t().wrong;
   $("fb-correct").textContent = isCorrect ? "" : `${t().answerWas} ${q.options[q.answerIndex]}`;
   $("fb-points").textContent = isCorrect ? "+" + fmtScore(gained) : "+0";
+}
+
+function showFeedback(isCorrect, timedOut, q, gained) {
+  paintFeedback(isCorrect, timedOut, q, gained);
 
   setTimeout(() => {
     state.index++;
@@ -584,6 +625,217 @@ async function submitWithRetry(entry) {
 }
 
 // ============================================================
+//  two teams
+//  One screen, two teams, alternating turns, a host holding the
+//  clock. Nothing here reaches the leaderboard: the names are
+//  labels on a scoreboard, so none is reserved and none is saved.
+// ============================================================
+const versus = {
+  teams: [{ name: "", score: 0 }, { name: "", score: 0 }],
+  deck: [],
+  index: 0,
+  turn: 0,
+  live: false,   // a question is on screen and still answerable
+};
+
+// Questions are drawn in same-value pairs, one of each pair per team, so
+// whatever the level holds both teams play for exactly the same points.
+function buildVersusDeck() {
+  const pool = shuffle(QUESTIONS.filter((q) => q.difficulty === state.level));
+  const taken = new Set();
+  const deck = [];
+  let worth = 0; // one team's half of the round
+
+  for (const q of pool) {
+    if (taken.has(q)) continue;
+    const value = CONFIG.points[q.type];
+    if (worth + value > CONFIG.roundTotal) continue;
+    const twin = pool.find((o) => o !== q && o.type === q.type && !taken.has(o));
+    if (!twin) continue; // nothing left to ask the other team in exchange
+    taken.add(q);
+    taken.add(twin);
+    deck.push({ ...prepare(q), value }, { ...prepare(twin), value });
+    worth += value;
+    if (worth >= CONFIG.roundTotal || deck.length >= CONFIG.versusPerTeam * 2) break;
+  }
+  return deck;
+}
+
+// ---- the host's clock: it stops, it starts, it goes back to full ----
+const vsClock = {
+  limitMs: CONFIG.timeLimitSec * 1000,
+  leftMs: 0,
+  startedAt: 0,
+  running: false,
+  rafId: null,
+  timeoutId: null,
+};
+
+const vsLeftMs = () =>
+  vsClock.running
+    ? Math.max(0, vsClock.leftMs - (performance.now() - vsClock.startedAt))
+    : vsClock.leftMs;
+
+function vsClockPaint() {
+  const ratio = vsLeftMs() / vsClock.limitMs;
+  const fill = $("vs-timer-fill");
+  fill.style.width = (ratio * 100).toFixed(2) + "%";
+  fill.className = "timer-fill" + (ratio < 0.2 ? " danger" : ratio < 0.5 ? " warn" : "");
+  $("vs-clock").textContent = pad2(Math.ceil(vsLeftMs() / 1000));
+  if (vsClock.running) vsClock.rafId = requestAnimationFrame(vsClockPaint);
+}
+
+function vsClockStop() {
+  vsClock.running = false;
+  clearTimeout(vsClock.timeoutId);
+  cancelAnimationFrame(vsClock.rafId);
+}
+
+function vsClockResume() {
+  if (vsClock.running || vsClock.leftMs <= 0) return;
+  const runFor = vsClock.leftMs;
+  vsClock.running = true;
+  vsClock.startedAt = performance.now();
+  vsClock.timeoutId = setTimeout(() => {
+    vsClockStop();
+    vsClock.leftMs = 0;
+    vsClockPaint();
+    vsAnswer(null);
+  }, runFor);
+  vsClockPaint();
+}
+
+function vsClockPause() {
+  if (!vsClock.running) return;
+  vsClock.leftMs = vsLeftMs();
+  vsClockStop();
+  vsClockPaint();
+}
+
+function vsClockRestart(ms) {
+  vsClockStop();
+  vsClock.leftMs = ms;
+  vsClockResume();
+}
+
+// ---- painting ----
+function vsPaintScores() {
+  versus.teams.forEach((team, i) => {
+    $(`vs-name-${i}`).textContent = team.name;
+    $(`vs-score-${i}`).textContent = fmtScore(team.score);
+    $(`vs-card-${i}`).classList.toggle("active", i === versus.turn);
+  });
+}
+
+// A stopped clock has to look stopped, or the host cannot tell whether the
+// round is waiting on them or on the team.
+function vsPaintControls() {
+  const held = versus.live && !vsClock.running;
+  $("vs-pause").textContent = vsClock.running ? t().pause : t().resume;
+  $("vs-pause").disabled = !versus.live;
+  $("vs-reset").disabled = !versus.live;
+  $("screen-versus").classList.toggle("paused", held);
+  $("vs-answers").classList.toggle("locked", held);
+  $("vs-turn").textContent = held
+    ? t().paused
+    : t().turnOf(versus.teams[versus.turn].name);
+}
+
+function vsRenderQuestion() {
+  const q = versus.deck[versus.index];
+  versus.turn = versus.index % 2;
+  versus.live = true;
+
+  $("vs-counter").textContent = `${pad2(versus.index + 1)}/${pad2(versus.deck.length)}`;
+  $("vs-worth").textContent = q.value === 1 ? t().ptOne : t().ptHalf;
+  $("vs-text").textContent = q.text;
+  vsPaintScores();
+
+  const letters = INDEX_LABELS[lang] || INDEX_LABELS.en;
+  const box = $("vs-answers");
+  box.className = "answers" + (q.type === "tf" ? " tf" : "");
+  box.innerHTML = q.options
+    .map((opt, i) =>
+      `<button class="answer" type="button" data-i="${i}">` +
+      `<span class="idx" aria-hidden="true">${letters[i]}</span>` +
+      `<span class="label">${escapeHtml(opt)}</span></button>`)
+    .join("");
+  box.querySelectorAll(".answer").forEach((btn) => {
+    btn.addEventListener("click", () => vsAnswer(Number(btn.dataset.i)), { once: true });
+  });
+
+  vsClockRestart(vsClock.limitMs);
+  vsPaintControls();
+}
+
+function vsAnswer(picked) {
+  if (!versus.live) return;
+  versus.live = false;
+  vsClockStop();
+
+  const q = versus.deck[versus.index];
+  const team = versus.teams[versus.turn];
+  const isCorrect = picked === q.answerIndex;
+  const gained = isCorrect ? q.value : 0;
+  if (isCorrect) team.score += gained;
+
+  const box = $("vs-answers");
+  box.classList.add("locked");
+  box.querySelectorAll(".answer").forEach((btn, i) => {
+    if (i === q.answerIndex) btn.classList.add("reveal");
+    else if (i === picked) btn.classList.add("missed");
+    else btn.classList.add("dim");
+  });
+  vsPaintScores();
+  vsPaintControls();
+
+  setTimeout(() => {
+    paintFeedback(isCorrect, picked === null, q, gained);
+    setTimeout(() => {
+      versus.index++;
+      if (versus.index < versus.deck.length) {
+        showScreen("screen-versus");
+        vsRenderQuestion();
+      } else {
+        vsFinish();
+      }
+    }, CONFIG.feedbackMs);
+  }, 550);
+}
+
+function vsFinish() {
+  vsClockStop();
+  versus.live = false;
+
+  const [a, b] = versus.teams;
+  const lead = a.score === b.score ? null : a.score > b.score ? a : b;
+
+  $("vs-result-label").textContent = t().vsFinal;
+  versus.teams.forEach((team, i) => {
+    $(`vs-final-name-${i}`).textContent = team.name;
+    $(`vs-final-score-${i}`).textContent = fmtScore(team.score);
+    $(`vs-final-${i}`).classList.toggle("won", team === lead);
+  });
+  $("vs-winner").textContent = lead ? t().winnerIs(lead.name) : t().tie;
+  $("vs-result-meta").textContent = t().vsMeta(versus.deck.length / 2);
+  showScreen("screen-versus-result");
+}
+
+function startVersus() {
+  const deck = buildVersusDeck();
+  if (!deck.length) {
+    showNameError(t().noQuestions);
+    return;
+  }
+  versus.deck = deck;
+  versus.index = 0;
+  versus.turn = 0;
+  versus.teams.forEach((team) => { team.score = 0; });
+  showScreen("screen-versus");
+  vsRenderQuestion();
+}
+
+// ============================================================
 //  leaderboard screen
 // ============================================================
 let boardLevel = "easy";
@@ -633,6 +885,16 @@ function showNameError(msg) {
 
 async function handleStart(event) {
   event.preventDefault();
+
+  // Two teams play locally: no name to reserve, no round trip to wait on.
+  if (state.mode === "versus") {
+    showNameError("");
+    versus.teams[0].name = $("team-1").value.trim().replace(/\s+/g, " ") || t().team1;
+    versus.teams[1].name = $("team-2").value.trim().replace(/\s+/g, " ") || t().team2;
+    startVersus();
+    return;
+  }
+
   const input = $("player-name");
   const btn = $("start-btn");
   const name = input.value.trim().replace(/\s+/g, " ");
@@ -687,6 +949,8 @@ async function handleStart(event) {
 }
 
 function resetToHome() {
+  vsClockStop();
+  versus.live = false;
   $("player-name").value = "";
   showNameError("");
   showScreen("screen-home");
@@ -764,8 +1028,44 @@ $("level-row").addEventListener("click", (e) => {
   state.level = btn.dataset.level;
 });
 
+$("mode-row").addEventListener("click", (e) => {
+  const btn = e.target.closest(".level");
+  if (!btn || btn.dataset.mode === state.mode) return;
+  $("mode-row").querySelectorAll(".level").forEach((b) => b.classList.remove("active"));
+  btn.classList.add("active");
+  state.mode = btn.dataset.mode;
+  showNameError("");
+
+  const solo = state.mode === "solo";
+  $("solo-fields").hidden = !solo;
+  $("versus-fields").hidden = solo;
+  // A hidden field the browser still requires blocks the submit it cannot
+  // point at, so the requirement travels with the field.
+  $("player-name").required = solo;
+});
+
 $("start-form").addEventListener("submit", handleStart);
 $("player-name").addEventListener("input", () => showNameError(""));
+
+$("vs-pause").addEventListener("click", () => {
+  if (!versus.live) return;
+  if (vsClock.running) vsClockPause();
+  else vsClockResume();
+  vsPaintControls();
+});
+
+$("vs-reset").addEventListener("click", () => {
+  if (!versus.live) return;
+  const wasRunning = vsClock.running;
+  vsClockStop();
+  vsClock.leftMs = vsClock.limitMs;
+  if (wasRunning) vsClockResume();
+  else vsClockPaint();
+  vsPaintControls();
+});
+
+$("vs-again").addEventListener("click", startVersus);
+$("vs-home").addEventListener("click", resetToHome);
 
 $("to-leaderboard").addEventListener("click", () => renderLeaderboard(state.level));
 $("result-leaderboard").addEventListener("click", () => renderLeaderboard(state.level));

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>KISR Sustainability Quiz</title>
 <link rel="stylesheet" href="fonts.css?v=9a693008">
-<link rel="stylesheet" href="styles.css?v=923b909b">
+<link rel="stylesheet" href="styles.css?v=25ece244">
 <link rel="stylesheet" href="themes.css?v=96719c5a">
 <link rel="stylesheet" href="studio.css?v=5b76f57e">
   <!-- baked-look --><script>window.__LOOK={"theme":"mint","font":1,"bg":"glow"}</script><!-- /baked-look -->
@@ -30,11 +30,29 @@
     </div>
 
     <form id="start-form" autocomplete="off">
-      <label class="field-label" for="player-name" data-i18n="nameLabel">اسمك</label>
-      <!-- Long enough for the admin address; player names are still held to
-           24 characters, checked in app.js and again on the server. -->
-      <input id="player-name" type="text" maxlength="48" required
-             data-i18n-ph="namePlaceholder" placeholder="اكتب اسمك هنا">
+      <div class="level-row two-up" id="mode-row" role="radiogroup" aria-label="Mode">
+        <button type="button" class="level active" data-mode="solo"   data-i18n="modeSolo">لاعب واحد</button>
+        <button type="button" class="level"        data-mode="versus" data-i18n="modeVersus">فريقين</button>
+      </div>
+
+      <div id="solo-fields" class="field-block">
+        <label class="field-label" for="player-name" data-i18n="nameLabel">اسمك</label>
+        <!-- Long enough for the admin address; player names are still held to
+             24 characters, checked in app.js and again on the server. -->
+        <input id="player-name" type="text" maxlength="48" required
+               data-i18n-ph="namePlaceholder" placeholder="اكتب اسمك هنا">
+      </div>
+
+      <!-- Two teams take turns on this one screen, so the names are only
+           labels on the scoreboard: nothing is reserved and nothing is saved. -->
+      <div id="versus-fields" class="field-block" hidden>
+        <label class="field-label" for="team-1" data-i18n="teamsLabel">أسماء الفرق</label>
+        <input id="team-1" type="text" maxlength="24" class="team-input"
+               data-i18n-ph="team1" placeholder="الفريق الأول">
+        <input id="team-2" type="text" maxlength="24" class="team-input"
+               data-i18n-ph="team2" placeholder="الفريق الثاني">
+      </div>
+
       <p id="name-error" class="name-error" role="alert"></p>
 
       <label class="field-label field-block" data-i18n="levelLabel">المستوى</label>
@@ -71,6 +89,64 @@
   </div>
 
   <div class="answers" id="answers"></div>
+  </div>
+</section>
+
+<!-- ---------- TWO TEAMS ---------- -->
+<!-- Same question and answer furniture as the single round, but the header
+     carries a scoreboard and the clock is the host's: it stops and resets. -->
+<section id="screen-versus" class="screen">
+  <header class="vs-top">
+    <div class="team-card" id="vs-card-0">
+      <span class="team-name" id="vs-name-0"></span>
+      <span class="team-score data" id="vs-score-0">0</span>
+    </div>
+
+    <div class="vs-mid">
+      <span class="readout"><span class="k" data-i18n="kQuestion">سؤال</span><span class="v" id="vs-counter">01/12</span></span>
+      <span class="vs-clock data" id="vs-clock">20</span>
+      <div class="vs-controls">
+        <button type="button" class="vs-ctl" id="vs-pause" data-i18n="pause">إيقاف مؤقت</button>
+        <button type="button" class="vs-ctl" id="vs-reset" data-i18n="resetTimer">تصفير الوقت</button>
+      </div>
+    </div>
+
+    <div class="team-card" id="vs-card-1">
+      <span class="team-name" id="vs-name-1"></span>
+      <span class="team-score data" id="vs-score-1">0</span>
+    </div>
+  </header>
+
+  <div class="timer-track"><div class="timer-fill" id="vs-timer-fill"></div></div>
+
+  <div class="stage">
+    <div class="q-body">
+      <span class="q-meta"><span id="vs-turn"></span><i class="sep"></i><span class="worth" id="vs-worth"></span></span>
+      <h2 id="vs-text"></h2>
+    </div>
+
+    <div class="answers" id="vs-answers"></div>
+  </div>
+</section>
+
+<!-- ---------- TWO TEAMS · RESULT ---------- -->
+<section id="screen-versus-result" class="screen">
+  <div class="result-inner">
+    <p class="result-label" id="vs-result-label"></p>
+    <div class="vs-final">
+      <div class="team-card" id="vs-final-0">
+        <span class="team-name" id="vs-final-name-0"></span>
+        <span class="team-score data" id="vs-final-score-0">0</span>
+      </div>
+      <div class="team-card" id="vs-final-1">
+        <span class="team-name" id="vs-final-name-1"></span>
+        <span class="team-score data" id="vs-final-score-1">0</span>
+      </div>
+    </div>
+    <p class="vs-winner" id="vs-winner"></p>
+    <p class="result-meta" id="vs-result-meta"></p>
+    <button id="vs-again" class="btn-primary" type="button" data-i18n="rematch">لعبة جديدة</button>
+    <button id="vs-home" class="btn-ghost" type="button" data-i18n="back">رجوع</button>
   </div>
 </section>
 
@@ -161,7 +237,7 @@
 </div>
 
 <script src="questions.js?v=978d9389"></script>
-<script src="app.js?v=a383e272"></script>
+<script src="app.js?v=abcb4a8f"></script>
 <script src="studio.js?v=a6aa6873"></script>
 </body>
 </html>

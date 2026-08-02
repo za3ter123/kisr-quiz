@@ -9,7 +9,8 @@ Design borrows from two places:
 - **Kahoot** — four coloured/shaped answers, one big question at a time.
 - **سين جيم (Seen Jeem)** — questions are worth different amounts.
 
-No teams, no lifelines, no join codes. A visitor types a name, answers questions, sees a score.
+No lifelines, no join codes. A visitor types a name, answers questions, sees a score —
+or two teams share one screen and take turns, which is the mode below.
 
 ---
 
@@ -69,6 +70,27 @@ To point the QR somewhere else instead:
 ```bash
 node make-qr.js https://your-deployed-url.com
 ```
+
+---
+
+## Two teams
+
+The home screen has two modes. **لاعب واحد / Single player** is the round above.
+**فريقين / Two teams** is one screen, two teams, alternating turns — closer to سين جيم
+than to a phone quiz, and meant for the booth screen with a host running it.
+
+- Type a name for each team, or leave them blank and they play as
+  *الفريق الأول* and *الفريق الثاني*.
+- Questions come in matched pairs, one of each pair per team, so both sides play for
+  exactly the same number of points. Six questions each by default (`versusPerTeam`).
+- The scoreboard sits either side of the clock and the live team's card lights up.
+- **The clock belongs to the host.** *Pause* stops it — the answers grey out with it,
+  so nobody can bank a point while it is stopped — and *Reset* puts it back to the full
+  20 seconds, running or paused, whichever it was.
+- The winner is whoever has more points; equal points reads as a tie.
+
+Nothing here touches the leaderboard: team names are labels on a scoreboard, so no name
+is claimed and no score is saved. Rounds are local to the screen they are played on.
 
 ---
 
@@ -162,6 +184,7 @@ Top of `app.js`:
 | `adminPin` | `"1234"` | PIN for the admin panel. |
 | `adminName` | the admin email | Type this into the name box to open the admin panel. |
 | `maxNameLen` | `24` | Longest player name. Must match `MAX_NAME_LEN` in `server.js`. |
+| `versusPerTeam` | `6` | Questions each team answers in a two-team match. |
 
 **Scoring: every round is out of 10.** A multiple-choice question is worth 1 point, a
 true/false is worth 0.5 — a true/false guess is already a coin flip, so it earns less.
