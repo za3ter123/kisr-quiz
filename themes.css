@@ -725,3 +725,79 @@ html[data-theme="pearl"] .answer:hover { background: var(--ink-700); }
 html[data-theme="pearl"] .lang-switch { background: rgba(255,255,255,.82); }
 html[data-theme="pearl"] .admin-panel { background: rgba(20,35,55,.45); }
 html[data-theme="pearl"] body::after { opacity: calc(var(--grain) * .4); }
+
+/* ============================================================
+   THE INSTITUTE'S IDENTITY — hand-written, not from the generator.
+   These two carry the official palette: deep green, lime, orange,
+   on paper. Everything else in this file is generated; edit these
+   by hand and leave the rest alone.
+   ============================================================ */
+
+/* Daylight. Cream paper, deep green ink, lime on the live control. */
+html[data-theme="identity"] {
+  --ink-900: #f5f1e8;   /* paper background */
+  --ink-800: #fffdf8;   /* warm white — cards, answers */
+  --ink-700: #ebe5d9;   /* secondary background — hover */
+  --paper:   #10261e;   /* text */
+  --muted:   #4d5953;
+  --muted-dim: #69726d;
+  --accent:  #164436;
+  --accent-deep: #0d3025;
+  --accent-dim: #c6d5cd;
+  /* The brand orange is #d8683f. At 10px on cream it reads at 3.3:1, so
+     the text-carrying role takes it a shade deeper and keeps the hue. */
+  --brass: #b85332;
+  --brass-dim: #f0cbb9;
+  --ok: #147b55;
+  --bad: #b42722;
+  --hair: rgba(16, 38, 30, .14);
+  --hair-strong: rgba(16, 38, 30, .28);
+  --grid-line: rgba(16, 38, 30, .07);
+  --glow-a: #e8efcf;    /* a lime cast on the horizon, not a colour wash */
+  --glow-b: #e4e2d3;
+}
+html[data-theme="identity"] .btn-primary { color: #fffdf8; background: var(--accent-deep); }
+html[data-theme="identity"] .btn-primary .well { background: rgba(255, 255, 255, .16); }
+html[data-theme="identity"] .btn-primary:hover .well { background: rgba(255, 255, 255, .26); }
+/* Lime is the identity's one loud note, so it lands on the live control
+   and nowhere else: whichever level, tab or language is currently chosen. */
+html[data-theme="identity"] .level.active,
+html[data-theme="identity"] .lb-tab.active,
+html[data-theme="identity"] .lang-opt.active { color: #10261e; background: #d8ef72; }
+html[data-theme="identity"] .answer { background: #fffdf8; }
+html[data-theme="identity"] .answer:hover { background: var(--ink-700); }
+html[data-theme="identity"] .lang-switch { background: rgba(255, 253, 248, .82); }
+html[data-theme="identity"] .admin-panel { background: rgba(13, 48, 37, .45); }
+html[data-theme="identity"] body::after { opacity: calc(var(--grain) * .4); }
+
+/* Night. The same identity after dark: lime carries the accent outright,
+   and the background wash is the laboratory gradient. */
+html[data-theme="identity-night"] {
+  --ink-900: #071b15;
+  --ink-800: #0e2a20;
+  --ink-700: #123126;
+  --paper:   #edf5ef;
+  --muted:   #a6b6ae;
+  --muted-dim: #7f8e86;
+  --accent:  #d8ef72;
+  --accent-deep: #164436;
+  --accent-dim: #174637;
+  --brass: #d8683f;
+  --brass-dim: #4a2114;
+  --ok: #3fd39c;
+  --bad: #e05b6e;
+  --hair: rgba(199, 214, 206, .10);
+  --hair-strong: rgba(199, 214, 206, .24);
+  --grid-line: rgba(199, 214, 206, .08);
+  --glow-a: #174637;
+  --glow-b: #081f18;
+}
+html[data-theme="identity-night"] .btn-primary { color: #071b15; background: var(--accent); }
+html[data-theme="identity-night"] .btn-primary .well { background: rgba(7, 27, 21, .12); }
+html[data-theme="identity-night"] .btn-primary:hover .well { background: rgba(7, 27, 21, .2); }
+html[data-theme="identity-night"] .level.active,
+html[data-theme="identity-night"] .lb-tab.active,
+html[data-theme="identity-night"] .lang-opt.active { color: #071b15; background: var(--accent); }
+/* The live team's card is the one place a whole surface goes lime — it has
+   to be readable across the booth, and lime is what the eye lands on. */
+html[data-theme="identity"] .team-card.active { border-color: var(--accent); background: #edf6c9; }

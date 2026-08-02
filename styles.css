@@ -526,8 +526,8 @@ html[dir="rtl"] .timer-fill { inset: 0 0 0 auto; }
 /* Whose turn it is has to be readable from across the booth, so the live
    card carries the accent outright rather than a subtle tint. */
 .team-card.active {
-  border-color: var(--accent-dim);
-  background: rgba(32, 168, 208, .09);
+  border-color: var(--accent);
+  background: var(--accent-dim);
 }
 .team-card.active .team-score { color: var(--accent); }
 
@@ -588,8 +588,8 @@ html[dir="rtl"] .timer-fill { inset: 0 0 0 auto; }
   text-align: start;
 }
 .vs-final .team-card.won {
-  border-color: var(--brass-dim);
-  background: rgba(211, 169, 79, .08);
+  border-color: var(--brass);
+  background: var(--brass-dim);
 }
 .vs-final .team-card.won .team-score { color: var(--brass); }
 
