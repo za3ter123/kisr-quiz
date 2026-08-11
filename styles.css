@@ -127,9 +127,24 @@ html[dir="rtl"] .eyebrow { letter-spacing: .12em; }
   text-align: center;
 }
 
+/* The language switch and the mark are both fixed to the top corners, so the
+   card underneath has to start below them. On a phone held sideways there is
+   no vertical room to centre anything anyway — it scrolls from the top. */
+@media (max-width: 420px), (max-height: 520px) {
+  #screen-home .home-inner { margin: 0 auto; padding-top: 78px; }
+}
+
+/* The KISR mark carries fine detail (the tools, the laurel), so it keeps
+   enough room not to read as a smudge — but in the corner, not in the middle
+   of the page. Fixed, so it holds the same spot as the header mark on every
+   other screen. */
 .brand-mark {
-  width: 64px;
-  height: 64px;
+  position: fixed;
+  top: 16px;
+  inset-inline-start: 20px;
+  z-index: 5;
+  width: clamp(52px, 6vw, 76px);
+  height: clamp(52px, 6vw, 76px);
   color: var(--accent);
   -webkit-user-select: none;
   user-select: none;
@@ -139,7 +154,7 @@ html[dir="rtl"] .eyebrow { letter-spacing: .12em; }
   font-size: clamp(30px, 6.6vw, 44px);
   font-weight: 700;
   letter-spacing: -.02em;
-  margin: 14px 0 40px;
+  margin: 0 0 40px;
 }
 
 .field-label {
@@ -190,10 +205,10 @@ html[dir="rtl"] .field-label {
 
 .field-block { margin-top: 26px; }
 
-/* ---------- segmented controls (level + leaderboard tabs) ---------- */
+/* ---------- segmented controls (mode + leaderboard tabs) ---------- */
 .level-row, .lb-tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 5px;
   padding: 5px;
   border: 1px solid var(--hair);
@@ -243,6 +258,17 @@ html[dir="rtl"] .field-label {
   border-color: var(--hair);
 }
 .btn-danger { color: #fff; background: #8e2b38; }
+
+/* The way back to the chooser is a link rather than a button, but it sits in
+   the same stack as the ghost buttons. An inline anchor ignores the shared
+   `width: 100%`, so without this it collapses to its text and laps the
+   control above it. */
+a.btn-ghost {
+  display: block;
+  box-sizing: border-box;
+  text-align: center;
+  text-decoration: none;
+}
 .btn-primary:active, .btn-ghost:active, .btn-danger:active { transform: scale(.985); }
 .btn-primary[disabled] { opacity: .5; }
 
@@ -337,11 +363,13 @@ html[dir="rtl"] .btn-primary .well svg { transform: scaleX(-1); }
   position: absolute;
   inset: 0 auto 0 0;
   width: 100%;
+  transform-origin: left center;
   background: var(--accent);
   box-shadow: 0 0 12px var(--accent-dim);
   transition: background-color .4s var(--ease);
+  will-change: transform;
 }
-html[dir="rtl"] .timer-fill { inset: 0 0 0 auto; }
+html[dir="rtl"] .timer-fill { inset: 0 0 0 auto; transform-origin: right center; }
 .timer-fill.warn { background: var(--brass); box-shadow: 0 0 12px var(--brass-dim); }
 .timer-fill.danger { background: var(--bad); box-shadow: 0 0 12px #5c1f2a; }
 
@@ -496,18 +524,6 @@ html[dir="rtl"] .timer-fill { inset: 0 0 0 auto; }
 }
 .team-input::placeholder { color: var(--muted-dim); }
 
-#screen-versus { flex-direction: column; }
-
-/* Scoreboard left, instrument in the middle, scoreboard right — the two
-   teams are mirrored so neither reads as the primary one. */
-.vs-top {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: clamp(10px, 3vw, 30px);
-  padding-bottom: 14px;
-}
-
 /* Each card hugs the outside edge of the board, so the two scores sit as
    far apart as the screen allows and neither can be read as the other's. */
 .team-card {
@@ -521,7 +537,6 @@ html[dir="rtl"] .timer-fill { inset: 0 0 0 auto; }
   background: rgba(255, 255, 255, .015);
   transition: border-color .35s var(--ease), background-color .35s var(--ease);
 }
-.vs-top .team-card:last-child { align-items: flex-end; }
 
 /* Whose turn it is has to be readable from across the booth, so the live
    card carries the accent outright rather than a subtle tint. */
@@ -544,43 +559,6 @@ html[dir="rtl"] .timer-fill { inset: 0 0 0 auto; }
   transition: color .35s var(--ease);
 }
 
-.vs-mid {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-}
-.vs-clock {
-  font-size: clamp(28px, 6vw, 44px);
-  font-weight: 600;
-  line-height: 1;
-}
-#screen-versus.paused .vs-clock { color: var(--brass); }
-
-.vs-controls { display: flex; gap: 6px; }
-.vs-ctl {
-  padding: 9px 14px;
-  font-family: var(--sans);
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--muted);
-  background: transparent;
-  border: 1px solid var(--hair-strong);
-  border-radius: 999px;
-  cursor: pointer;
-  transition: color .35s var(--ease), border-color .35s var(--ease),
-              background-color .35s var(--ease);
-}
-.vs-ctl:hover { color: var(--paper); border-color: var(--accent-dim); }
-.vs-ctl:active { transform: scale(.97); }
-.vs-ctl[disabled] { opacity: .35; pointer-events: none; }
-
-/* Paused is a state of the whole board: the answers go quiet with the
-   clock, so nobody can bank a point while it is stopped. */
-#screen-versus.paused .answers { opacity: .3; }
-#screen-versus.paused #vs-turn { color: var(--brass); }
-#screen-versus.paused .timer-fill { opacity: .45; }
-
 .vs-final {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -600,10 +578,851 @@ html[dir="rtl"] .timer-fill { inset: 0 0 0 auto; }
   letter-spacing: -.01em;
 }
 
+/* ---------- two teams · category draft ---------- */
+/* A library shelf, not a list of buttons: a titled panel of cover cards,
+   each carrying its question count in one top corner and an info dot in the
+   other, the category name on a bar across its foot, and the running draft
+   down the side so both captains can see what is already gone. */
+#screen-categories { flex-direction: column; justify-content: center; gap: clamp(14px, 2.4vw, 24px); }
+.cat-turn {
+  flex: none;
+  align-self: center;
+  margin: 0;
+  padding: 8px 20px;
+  font-size: clamp(12.5px, 1.9vw, 15px);
+  font-weight: 700;
+  color: var(--ink-900);
+  background: var(--accent);
+  border-radius: 999px;
+}
+
+.cats-body {
+  margin: 0 auto;
+  display: grid;
+  align-items: start;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: clamp(10px, 1.6vw, 18px);
+  width: min(1440px, 100%);
+}
+.cats-panel {
+  position: relative;
+  padding: clamp(24px, 3.2vw, 34px) clamp(12px, 1.8vw, 20px) clamp(14px, 2vw, 20px);
+  border: 1px solid var(--hair);
+  border-radius: var(--r-lg);
+  background: rgba(255, 255, 255, .02);
+}
+/* Sits astride the panel's top edge, the way the source game labels each shelf. */
+.cats-panel-title {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 7px 22px;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--ink-900);
+  background: var(--accent);
+  border-radius: 999px;
+}
+
+/* Wrapping flex, not a fixed track count: seven packs sit in one row on a
+   laptop and re-centre three-up on a phone, and a pack added later never
+   leaves a ragged half-row or a phantom empty track. */
+.cat-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: clamp(8px, 1.2vw, 14px);
+}
+/* Everything on a card sits on top of the photo scrim, so its text is white
+   in both themes rather than following the theme's own text colour. */
+.cat-btn {
+  position: relative;
+  /* No flex-grow: a row with one card left over must not balloon it to
+     three times the size of the cards above it. */
+  flex: 0 1 clamp(96px, 8.6vw, 164px);
+  aspect-ratio: 1 / 1.12;
+  padding: 0;
+  overflow: hidden;
+  font-family: inherit;
+  color: #fff;
+  background: var(--cat-bg, none), linear-gradient(160deg, var(--accent-dim), var(--ink-700));
+  background-size: cover, cover;
+  background-position: center, center;
+  border: 1px solid var(--hair-strong);
+  border-radius: var(--r-md);
+  cursor: pointer;
+  transition: transform .3s var(--ease), border-color .3s var(--ease), box-shadow .3s var(--ease);
+}
+/* Scrim: the badges and the name bar have to stay legible over any photo. */
+.cat-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(5, 8, 15, .58), rgba(5, 8, 15, .08) 42%, rgba(5, 8, 15, .86));
+  transition: background .3s var(--ease);
+}
+.cat-btn:hover:not(:disabled) { transform: translateY(-3px); border-color: var(--accent); }
+.cat-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.cat-btn-count,
+.cat-btn-info { position: absolute; top: 7px; z-index: 1; }
+.cat-btn-count {
+  inset-inline-start: 7px;
+  padding: 3px 8px;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
+  background: var(--accent-deep);
+  border-radius: 999px;
+}
+.cat-btn-info {
+  inset-inline-end: 7px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-900);
+  background: var(--accent);
+  border-radius: 50%;
+}
+.cat-btn-name {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 1;
+  padding: 7px 6px;
+  font-size: clamp(10.5px, 1.5vw, 13.5px);
+  font-weight: 700;
+  line-height: 1.25;
+  background: rgba(5, 8, 15, .74);
+}
+.cat-btn-tick {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transition: opacity .3s var(--ease);
+}
+.cat-btn-tick svg {
+  width: 36px;
+  height: 36px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.cat-btn.chosen { cursor: default; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.cat-btn.chosen::before { background: rgba(5, 8, 15, .74); }
+.cat-btn.chosen .cat-btn-name { color: var(--ink-900); background: var(--accent); }
+.cat-btn.chosen .cat-btn-tick { opacity: 1; }
+
+.cats-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: clamp(94px, 11vw, 130px);
+}
+.cats-rail-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--muted);
+}
+.cats-rail-slots {
+  display: grid;
+  grid-auto-rows: clamp(48px, 6.4vh, 64px);
+  gap: 8px;
+}
+/* Slots fill in draft order, so an empty one can already name its owner. */
+.rail-slot {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  background: var(--cat-bg, none), rgba(255, 255, 255, .02);
+  background-size: cover;
+  background-position: center;
+  border: 1px dashed var(--hair-strong);
+  border-radius: var(--r-md);
+}
+.rail-slot.filled { border-style: solid; }
+.rail-slot.t0.filled { border-color: var(--accent); }
+.rail-slot.t1.filled { border-color: var(--accent-deep); }
+.rail-slot-name {
+  width: 100%;
+  padding: 4px 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--muted-dim);
+  overflow-wrap: anywhere;
+}
+.rail-slot.filled .rail-slot-name { color: #fff; background: rgba(5, 8, 15, .74); }
+
+/* Phone and small tablet: the draft rail lies down under the shelf. */
+@media (max-width: 860px) {
+  /* The shelf title pill rides the panel's top edge, so the gap above the
+     panel has to clear half of it or it grazes the turn pill. */
+  #screen-categories { gap: 26px; }
+  .cats-body { grid-template-columns: minmax(0, 1fr); }
+  .cats-panel { order: 1; }
+  .cats-rail { order: 2; width: auto; }
+  /* Wraps rather than scrolls sideways: six slots at 84px do not fit a phone
+     in one line, and half the draft ending up off the left edge is not a
+     thing anyone would think to swipe for. */
+  .cats-rail-slots { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); grid-auto-rows: 58px; }
+}
+
+/* ---------- two teams · board ---------- */
+/* Six category cards, not thirty-six loose tiles: each is a photo card for
+   the category, flanked left and right by its own two point-value columns
+   (200/400/600 on one side, the matching pair on the other) — that reads as
+   a real game board instead of a spreadsheet. Plain source order, no
+   direction math: the grid inherits <html dir>, so the first category
+   picked lands on the right in Arabic for free, and its two flanking
+   columns swap sides with it. */
+#screen-board { flex-direction: column; }
+
+/* A slim strip above the board: the match name centred, the small brand
+   mark at one end, and the one control that leaves the board (a pill, not
+   a bare link) at the other — same shape as the source game's own header. */
+/* Three parts, so the match title holds the true centre no matter how long
+   the turn pill or the end button beside it get. */
+.board-topbar {
+  display: grid;
+  /* minmax(0, auto), not auto: a max-content centre track refuses to shrink,
+     so two long team names ran the title straight through the turn pill. */
+  grid-template-columns: 1fr minmax(0, auto) 1fr;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 12px;
+}
+.board-topbar-side { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.board-topbar-side.end { justify-content: flex-end; }
+.board-topbar-title {
+  min-width: 0;
+  text-align: center;
+  font-size: clamp(13px, 2vw, 17px);
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.board-topbar-pill {
+  flex: none;
+  padding: 9px 16px;
+  font-family: var(--sans);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--hair-strong);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color .3s var(--ease), border-color .3s var(--ease), background-color .3s var(--ease);
+}
+.board-topbar-pill:hover { color: var(--paper); border-color: var(--accent-dim); }
+.board-topbar-logo {
+  flex: none;
+  width: clamp(32px, 3vw, 44px);
+  height: clamp(32px, 3vw, 44px);
+  object-fit: contain;
+  border-radius: 50%;
+}
+
+/* Both teams in the bottom corners, exactly where the source game puts
+   them: a filled name plate, a big score under it, lifelines as icons. */
+/* One bar across the foot of the board: a team at each end, the mark in the
+   middle. Same furniture as the source game's own footer. */
+.board-footbar {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: clamp(8px, 2vw, 24px);
+  padding-top: 10px;
+}
+/* Each card is pinned to its own outer edge and sized to what it holds.
+   Only the last one used to be pinned, so the first stretched across its
+   whole track and the two teams came out different widths — obvious the
+   moment one of them lit up as the side whose turn it is. */
+.board-footbar > .team-card:first-of-type { justify-self: start; }
+.board-footbar > .team-card:last-of-type { justify-self: end; text-align: end; }
+
+/* Score on one side, lifelines on the other, under the name plate. */
+.team-row {
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 2vw, 22px);
+}
+.board-footbar > .team-card:last-of-type .team-row { flex-direction: row-reverse; }
+.team-life { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.team-life-label {
+  font-size: clamp(9px, 1.1vw, 12px);
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.team-life .lifelines { margin-top: 0; }
+
+.team-card {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.team-card .team-name {
+  display: inline-block;
+  padding: 4px 12px;
+  font-size: clamp(11px, 1.6vw, 13px);
+  font-weight: 700;
+  color: var(--ink-900);
+  background: var(--accent);
+  border-radius: 999px;
+}
+.team-corner .team-score {
+  margin-top: 2px;
+  font-family: var(--sans);
+  font-weight: 700;
+  letter-spacing: -.02em;
+}
+#screen-board .team-corner .team-score,
+.bq-side .team-corner .team-score {
+  font-size: clamp(34px, 6vw, 56px);
+}
+html[dir="rtl"] .team-corner .team-score { font-family: var(--sans-ar); }
+
+/* The board screen's manual correction — a minus, the score, a plus — for
+   the first time a ruling gets disputed and a host needs to fix a number
+   by hand instead of reopening a tile. */
+.score-stepper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+.score-stepper .team-score { margin-top: 0; }
+.score-btn {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  font-family: var(--sans);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--ink-900);
+  background: var(--accent-dim);
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background-color .3s var(--ease), transform .2s var(--ease);
+}
+html[dir="rtl"] .score-btn { font-family: var(--sans-ar); }
+.score-btn:hover { background: var(--accent); }
+.score-btn:active { transform: scale(.92); }
+
+/* The whole board has to be reachable without scrolling on a laptop or a
+   tablet — a host tapping a 600 tile at a booth should not have to hunt
+   for it. Three across on a wide screen (desktop, iPad landscape), two
+   across as it narrows (iPad portrait, phone) — the phone is the one width
+   where scrolling the rest of the way down is fine. */
+.board-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  /* Wider than the gap inside a group, so six categories read as six
+     things and not as one wall of pills. */
+  gap: clamp(12px, 2.4vw, 28px);
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+/* One category: a column of three point pills, the cover card, another
+   column of three. Exactly the arrangement the source game uses — the card
+   is the tallest thing in the group and the pills read down each side. */
+.cat-group {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 1.15fr) 1fr;
+  gap: clamp(3px, .55vw, 7px);
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Three pills stacked, sharing the card's full height. */
+.cat-pills {
+  display: grid;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: clamp(3px, .55vw, 7px);
+  min-height: 0;
+}
+
+/* The cover photo, with the category name across its foot on an accent bar
+   — on the card, not floating above it. */
+.cat-card {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  border-radius: var(--r-md);
+  overflow: hidden;
+  background: var(--cat-bg, none), linear-gradient(160deg, var(--accent), var(--accent-deep));
+  background-size: cover, cover;
+  background-position: center, center;
+}
+
+.cat-card-name {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  padding: 3px 5px;
+  background: var(--accent);
+  color: var(--ink-900);
+  font-size: clamp(9px, 1.05vw, 13px);
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  /* Wraps rather than truncates: on a narrow phone «معلومات عامة» lost its
+     last letters to an ellipsis, and a category you can't read is no use. */
+  overflow-wrap: anywhere;
+}
+
+/* The point pill — small, filled, the number in bold. Same clickable tile
+   the old spreadsheet grid had (data-cat/data-row unchanged), just shaped
+   and placed like the source game's own point markers. Never smaller than
+   a 44px touch target, on a phone or anywhere else. */
+.board-tile {
+  width: 100%;
+  height: 100%;
+  /* 44px is the touch minimum, and it is enforced below for touch devices.
+     A mouse does not need it, and on the booth laptop those extra pixels
+     come straight out of the category photo. */
+  min-height: 30px;
+  padding: 2px 4px;
+  display: grid;
+  place-items: center;
+  font-family: var(--mono);
+  font-size: clamp(14px, 1.7vw, 20px);
+  font-weight: 700;
+  letter-spacing: -.01em;
+  color: var(--ink-900);
+  background: var(--accent);
+  border: none;
+  /* Rounded rectangles, like theirs — not lozenges. */
+  border-radius: var(--r-md);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .18);
+  cursor: pointer;
+  transition: opacity .3s var(--ease), transform .2s var(--ease), background-color .3s var(--ease);
+}
+.board-tile:hover { transform: scale(1.06); }
+.board-tile .data { font-size: inherit; font-weight: inherit; color: inherit; }
+/* Dead, not gone — the pill stays in place, just visibly spent. */
+.board-tile.spent {
+  opacity: .4;
+  cursor: default;
+  background: var(--ink-700);
+  color: var(--muted-dim);
+  transform: none;
+}
+.board-tile[disabled] { pointer-events: none; }
+
+/* Desktop and iPad landscape (~1180px): three across, no scroll. iPad
+   portrait (~820px) and phone: two across. */
+@media (max-width: 900px) {
+  .board-grid { grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(3, minmax(0, 1fr)); }
+}
+
+/* A phone held sideways has ~390px of height for a 36-tile board. Rows that
+   cannot shrink below their pills' own minimum overflowed the grid and drew
+   the point pills on top of each other, so here the board scrolls instead. */
+@media (max-height: 520px) {
+  .board-grid { flex: none; grid-template-rows: repeat(2, minmax(190px, auto)); }
+}
+
+/* Whose pick it is — the source game keeps this on screen the whole match. */
+.board-turn {
+  flex: none;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--ink-900);
+  font-size: clamp(11px, 1.3vw, 14px);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Touch devices get the full 44px target back — phone and iPad are in
+   scope, and a finger is not a mouse pointer. Width is in the query too:
+   a laptop reports a fine pointer, but at phone width it is a phone. */
+@media (pointer: coarse), (max-width: 1180px) {
+  .board-tile { min-height: 44px; }
+  .life-btn { min-width: 44px; min-height: 44px; }
+  .lang-opt { min-height: 44px; }
+  .board-topbar-pill { min-height: 44px; }
+  .score-btn { width: 44px; height: 44px; }
+  /* .bq-clock-ctl is bumped next to its own rule further down — its base
+     declaration comes after this block, so an override here loses the
+     cascade at equal specificity. */
+}
+
+/* A team card cannot go below the width of its own score stepper plus its
+   three lifelines, so on a phone the 1fr/auto/1fr footer forced the two
+   cards to overlap. Below this width the stepper sits above the lifelines
+   instead, and the middle mark stands down — the header already carries one. */
+@media (max-width: 700px) {
+  /* Both names are already on the cards below, so the header drops the
+     match title rather than squeezing three things into a phone's width. */
+  .board-topbar-title { display: none; }
+  /* Two tracks once the title is gone, or the end button inherits the
+     centre track and a long team name pushes the turn pill into it. */
+  .board-topbar { grid-template-columns: minmax(0, 1fr) auto; }
+  .board-turn { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .board-footbar { gap: 8px; }
+  .board-footbar .team-row,
+  .board-footbar > .team-card:last-of-type .team-row { flex-direction: column; align-items: center; gap: 8px; }
+  .board-footbar .team-card { align-items: center; padding: 10px 8px; }
+}
+
 @media (max-width: 560px) {
-  .vs-top { gap: 8px; }
+  /* Three rows at a sane minimum height add up to more than a phone
+     screen has — that's fine here, the board scrolls at this width. But
+     flex:1 on a grid whose rows can't shrink below their minimum makes the
+     grid overflow its own flex box instead of pushing the corners down
+     below it, so the corners end up drawn on top of the last row. Auto
+     height lets the grid take exactly what its rows need, and normal flow
+     does the rest. */
+  .board-grid { flex: none; grid-template-rows: repeat(3, minmax(200px, auto)); }
+  .cat-group-name { font-size: 12px; }
+}
+
+/* ---------- two teams · lifeline icons (board corner panels) ---------- */
+.lifelines { display: flex; gap: 6px; margin-top: 8px; }
+.life-icon {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  border: 1px solid var(--hair-strong);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .03);
+  transition: color .3s var(--ease), border-color .3s var(--ease), opacity .3s var(--ease);
+}
+.life-icon svg { width: 18px; height: 18px; }
+/* Used, not gone — same "spent, still in place" language as a played pill. */
+.life-icon.used { color: var(--muted-dim); border-color: var(--hair); opacity: .5; }
+
+.life-pick-btn {
+  padding: 9px 14px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--hair-strong);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color .3s var(--ease), border-color .3s var(--ease), background-color .3s var(--ease);
+}
+.life-pick-btn:hover { color: var(--paper); border-color: var(--accent-dim); }
+.life-pick-btn.on { color: var(--ink-900); background: var(--accent); border-color: var(--accent); }
+.life-pick-btn[disabled]:not(.on) { opacity: .35; pointer-events: none; }
+
+/* ---------- two teams · question ---------- */
+/* Category name and a centred countdown-and-pause capsule up top; the
+   question itself in a bordered card with the reveal button pinned to its
+   bottom corner; both teams stacked down the side the whole time, so the
+   host awards points without ever leaving this screen. */
+#screen-board-question { flex-direction: column; }
+
+.bq-topbar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 10px;
+}
+/* Purely a spacer now — the category name moved to a badge on the card's
+   own bottom edge, matching the point value's badge on its top edge. This
+   stays so the clock pill keeps its true centre in the 1fr/auto/1fr grid. */
+.bq-topbar-spacer { justify-self: end; }
+.bq-topbar .board-topbar-logo { justify-self: start; }
+
+.bq-clock-pill {
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--ink-800);
+  border: 1px solid var(--hair-strong);
+  border-radius: 999px;
+}
+/* The number that matters most on this screen — big, bold, dead centre. */
+.bq-clock {
+  min-width: 1.7em;
+  font-family: var(--sans);
+  font-size: clamp(26px, 5vw, 40px);
+  font-weight: 700;
+  letter-spacing: -.02em;
+  line-height: 1;
+  text-align: center;
+}
+html[dir="rtl"] .bq-clock { font-family: var(--sans-ar); }
+.bq-clock-ctl {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: color .3s var(--ease);
+}
+@media (pointer: coarse), (max-width: 1180px) {
+  .bq-clock-ctl { width: 44px; height: 44px; }
+}
+.bq-clock-ctl svg { width: 16px; height: 16px; }
+.bq-clock-ctl:hover { color: var(--paper); }
+.bq-clock-ctl[disabled] { opacity: .35; pointer-events: none; }
+
+.bq-layout {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: clamp(12px, 2vw, 28px);
+  padding-top: 4px;
+}
+
+.bq-card {
+  position: relative;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* The question sits at the top of the card, image below it — the source
+     game's own shape — rather than centred in the middle of the box. */
+  justify-content: flex-start;
+  gap: 16px;
+  padding: clamp(28px, 4vw, 48px) clamp(20px, 4vw, 56px) 72px;
+  text-align: center;
+  border: 1px solid var(--hair-strong);
+  border-radius: var(--r-lg);
+  background: rgba(255, 255, 255, .015);
+  overflow-y: auto;
+}
+
+/* The tile's point value, same corner the source game tags its own cards. */
+.bq-worth-tag {
+  position: absolute;
+  top: 16px;
+  /* .data sets direction: ltr to keep digits in order, which also flips what
+     inset-inline-start resolves to — both badges ended up in the same corner.
+     A bare number reads the same either way, so the box follows the page. */
+  direction: inherit;
+  inset-inline-start: 16px;
+  padding: 5px 14px;
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-900);
+  background: var(--brass);
+  border-radius: 999px;
+}
+html[dir="rtl"] .bq-worth-tag { font-family: var(--sans-ar); }
+
+/* The category, riding the card's bottom edge the way the point value
+   rides its top edge — parked in the opposite corner from the reveal
+   button and the award pills, so neither ever collides with it. */
+.bq-cat-tag {
+  position: absolute;
+  bottom: 16px;
+  inset-inline-end: 16px;
+  padding: 5px 14px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--muted);
+  background: var(--ink-800);
+  border: 1px solid var(--hair-strong);
+  border-radius: 999px;
+}
+
+.bq-side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+  width: clamp(150px, 16vw, 200px);
+}
+.bq-side .team-corner { width: 100%; }
+.bq-side-caption {
+  display: block;
+  margin-top: 6px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--muted-dim);
+}
+html[dir="rtl"] .bq-side-caption { font-family: var(--sans); font-size: 12px; letter-spacing: .02em; text-transform: none; }
+
+.life-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.life-btn {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  background: rgba(255, 255, 255, .03);
+  border: 1px solid var(--hair-strong);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: color .3s var(--ease), border-color .3s var(--ease), opacity .3s var(--ease);
+}
+.life-btn svg { width: 17px; height: 17px; }
+.life-btn:hover:not([disabled]) { border-color: var(--accent); }
+.life-btn[disabled] { color: var(--muted-dim); border-color: var(--hair); opacity: .4; pointer-events: none; }
+
+#bq-text { margin: 0; max-width: 720px; font-size: clamp(20px, 3.2vw, 32px); font-weight: 700; line-height: 1.4; }
+
+/* The picture is the question in half these categories — a flag or a logo
+   has to read from across the table, so it takes the room the card has. */
+.bq-media img {
+  max-width: min(760px, 92%);
+  max-height: 46vh;
+  border-radius: var(--r-md);
+  border: 1px solid var(--hair);
+  object-fit: contain;
+}
+
+/* The answer is the payoff of the whole round and has to read from the back
+   of the booth, so it lands as a band across the card — bigger than the
+   question above it — not as a line of caption text under the picture. */
+.bq-answer {
+  margin: 0;
+  max-width: 900px;
+  padding: clamp(10px, 1.6vw, 18px) clamp(20px, 3vw, 40px);
+  font-size: clamp(28px, 4.6vw, 50px);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--ok);
+  border: 1px solid var(--ok);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--ok) 12%, transparent);
+}
+/* The picture gives back height so the answer never pushes off the screen. */
+.bq-card.revealed .bq-media img { max-height: 30vh; }
+.bq-flags { min-height: 18px; margin: 0; font-size: 13px; color: var(--brass); }
+
+/* The one action that moves the round forward sits in a bottom corner of
+   the card, not the middle — the same weight the source game gives it. */
+.bq-actions {
+  position: absolute;
+  bottom: 16px;
+  inset-inline-start: 16px;
+}
+.bq-reveal-btn { width: auto; margin-top: 0; padding: 16px 36px; }
+
+.bq-award {
+  position: absolute;
+  bottom: 16px;
+  inset-inline: 16px;
+}
+
+/* On a phone the award row spans the whole card foot, so the category badge
+   cannot stay down there — it ended up underneath the buttons. It moves to
+   the top edge, opposite the point value. */
+@media (max-width: 700px) {
+  .bq-cat-tag { bottom: auto; top: 16px; }
+  /* Two badges now ride the top edge, so the question starts below them
+     rather than sharing the line. */
+  .bq-card { padding-top: 62px; padding-bottom: 18px; }
+  /* The buttons stop being pinned to the card's foot and simply follow the
+     content. Pinned, they sat in a reserved strip that taller content — a
+     picture, the answer band, a lifeline note — grew straight into. */
+  .bq-actions,
+  .bq-award {
+    position: static;
+    width: 100%;
+    margin-top: 10px;
+  }
+}
+/* Awarding starts collapsed behind its own pill, next to the one that
+   undoes an accidental reveal — the 3-way choice only appears once the
+   host actually taps "which team". */
+/* :not([hidden]) — an author rule's `display` beats the UA stylesheet's
+   [hidden]{display:none} regardless of specificity, so the toggle in
+   app.js would otherwise be silently overridden by this rule. */
+.bq-award-pills:not([hidden]) { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.bq-pill-btn {
+  padding: 14px 24px;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--paper);
+  background: var(--ink-800);
+  border: 1px solid var(--hair-strong);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: border-color .3s var(--ease), background-color .3s var(--ease);
+}
+.bq-pill-btn:hover { border-color: var(--accent-dim); background: var(--ink-700); }
+.bq-pill-primary { color: var(--ink-900); background: var(--accent); border-color: var(--accent); }
+.bq-pill-primary:hover { background: var(--accent); opacity: .92; }
+
+.bq-award-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.bq-award-btn {
+  padding: 16px 28px;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--paper);
+  background: var(--ink-800);
+  border: 1px solid var(--hair-strong);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: border-color .3s var(--ease), background-color .3s var(--ease);
+}
+.bq-award-btn:hover { border-color: var(--accent-dim); background: var(--ink-700); }
+.bq-award-btn.none { color: var(--muted); }
+
+/* A stopped clock has to look stopped here too — the reveal button and the
+   award buttons grey out with it, so nobody can act while it is paused. */
+#screen-board-question.paused .bq-clock { color: var(--brass); }
+#screen-board-question.paused .bq-actions,
+#screen-board-question.paused .bq-award { opacity: .35; pointer-events: none; }
+#screen-board-question.paused .timer-fill { opacity: .45; }
+
+@media (max-width: 760px) {
+  /* auto rows, not 1fr: stacked on a phone the card holds a picture, an
+     answer band and its buttons, and a row that cannot grow spilled that
+     content over the team panel underneath. The screen scrolls instead. */
+  .bq-layout { grid-template-columns: 1fr; grid-template-rows: auto auto; flex: none; }
+  .bq-card { min-height: 0; }
+  .bq-side { flex-direction: row; width: 100%; }
+  .bq-side .team-corner { flex: 1; }
+}
+
+@media (max-width: 560px) {
   .team-card { padding: 9px 11px; }
-  .vs-controls { flex-direction: column; }
+  .board-grid { gap: 4px; }
+  .life-row, .lifeline-pick { gap: 3px; }
+  /* .life-btn stays at 44px here — a touch target never shrinks below that,
+     phone included. */
+  .life-pick-btn { font-size: 10px; padding: 6px 8px; }
 }
 
 /* ---------- result ---------- */
@@ -627,10 +1446,10 @@ html[dir="rtl"] .result-label { font-family: var(--sans); font-size: 13px; lette
   font-variant-numeric: tabular-nums;
   direction: ltr;
   unicode-bidi: isolate;
-  background: linear-gradient(160deg, #56c6e8, var(--accent) 45%, var(--accent-deep));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  /* Solid, not a clipped gradient: the hard-coded cyan in that gradient
+     ignored the chosen theme, and on the light one the number faded out at
+     exactly the size it most needs to be read. */
+  color: var(--accent);
 }
 .result-outof {
   margin: 6px 0 0;

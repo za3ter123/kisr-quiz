@@ -1,5 +1,5 @@
 // ============================================================
-//  Puts a version on every stylesheet and script in index.html:
+//  Puts a version on every stylesheet and script in every page:
 //
 //      <script src="app.js?v=8f21c">
 //
@@ -16,11 +16,17 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 
 const ROOT = __dirname;
-const INDEX = path.join(ROOT, "index.html");
+const PAGES = ["index.html", "solo.html", "versus.html"].map((f) => path.join(ROOT, f));
 const ASSET = /(<(?:script src|link rel="stylesheet" href)=")([\w.-]+\.(?:js|css))(\?v=[a-f0-9]+)?(")/g;
 
-let html = fs.readFileSync(INDEX, "utf8");
 let stamped = 0;
+for (const page of PAGES) {
+let html;
+try {
+  html = fs.readFileSync(page, "utf8");
+} catch {
+  continue; // a page that is not built yet is not an error
+}
 
 html = html.replace(ASSET, (whole, open, file, _old, close) => {
   let body;
@@ -34,5 +40,6 @@ html = html.replace(ASSET, (whole, open, file, _old, close) => {
   return `${open}${file}?v=${v}${close}`;
 });
 
-fs.writeFileSync(INDEX, html, "utf8");
-console.log(`stamped ${stamped} assets in index.html`);
+fs.writeFileSync(page, html, "utf8");
+}
+console.log(`stamped ${stamped} assets across ${PAGES.length} pages`);

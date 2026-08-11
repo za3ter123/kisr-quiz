@@ -1,5 +1,5 @@
 // ============================================================
-//  Writes the chosen look into index.html so a static deploy paints the
+//  Writes the chosen look into every page so a static deploy paints the
 //  right theme on the very first frame, with no flash of the default.
 //  Run before deploying:  node bake-look.js
 //  The booth server still overrides this at request time, and the app
@@ -9,7 +9,7 @@ const fs = require("fs");
 const path = require("path");
 
 const ROOT = __dirname;
-const INDEX = path.join(ROOT, "index.html");
+const PAGES = ["index.html", "solo.html", "versus.html"].map((f) => path.join(ROOT, f));
 const MARK_OPEN = "<!-- baked-look -->";
 const MARK_CLOSE = "<!-- /baked-look -->";
 
@@ -22,11 +22,16 @@ try {
 }
 
 const block = `${MARK_OPEN}<script>window.__LOOK=${JSON.stringify(look)}</script>${MARK_CLOSE}`;
-let html = fs.readFileSync(INDEX, "utf8");
-
-html = html.includes(MARK_OPEN)
-  ? html.replace(new RegExp(MARK_OPEN + "[\\s\\S]*?" + MARK_CLOSE), block)
-  : html.replace("</head>", `  ${block}\n</head>`);
-
-fs.writeFileSync(INDEX, html, "utf8");
-console.log("baked into index.html:", JSON.stringify(look));
+for (const page of PAGES) {
+  let html;
+  try {
+    html = fs.readFileSync(page, "utf8");
+  } catch {
+    continue; // a page that has not been built yet is not an error
+  }
+  html = html.includes(MARK_OPEN)
+    ? html.replace(new RegExp(MARK_OPEN + "[\\s\\S]*?" + MARK_CLOSE), block)
+    : html.replace("</head>", `  ${block}\n</head>`);
+  fs.writeFileSync(page, html, "utf8");
+  console.log("baked into", path.basename(page) + ":", JSON.stringify(look));
+}

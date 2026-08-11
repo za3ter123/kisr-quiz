@@ -30,9 +30,11 @@ const MIME = {
 function readData() {
   try {
     const raw = JSON.parse(fs.readFileSync(DATA_FILE, "utf8"));
+    const scores = Array.isArray(raw.scores) ? raw.scores : [];
+    scores.forEach((e) => { if (e.level && !e.mode) e.mode = "solo"; }); // legacy rehearsal data predates modes
     return {
       reserved: raw.reserved && typeof raw.reserved === "object" ? raw.reserved : {},
-      scores: Array.isArray(raw.scores) ? raw.scores : [],
+      scores,
     };
   } catch {
     return { reserved: {}, scores: [] };
@@ -53,12 +55,12 @@ function writeData(data) {
   });
 }
 
-const LEVELS = ["easy", "medium", "hard"];
-const cleanLevel = (v) => (LEVELS.includes(String(v)) ? String(v) : "easy");
+const MODES = ["solo", "versus"];
+const cleanMode = (v) => (MODES.includes(String(v)) ? String(v) : "solo");
 
-// Names are claimed per level, so one visitor can play all three boards.
-const key = (level, name) =>
-  cleanLevel(level) + "|" + String(name).trim().toLowerCase().replace(/\s+/g, " ");
+// Names are claimed per mode, so one visitor can play both boards.
+const key = (mode, name) =>
+  cleanMode(mode) + "|" + String(name).trim().toLowerCase().replace(/\s+/g, " ");
 
 function cleanName(raw) {
   const name = String(raw == null ? "" : raw).trim().replace(/\s+/g, " ");
@@ -163,12 +165,12 @@ async function handleApi(req, res, url) {
 
   if (route === "/api/leaderboard" && req.method === "GET") {
     const data = readData();
-    const level = cleanLevel(url.searchParams.get("level"));
-    const ranked = sortScores(data.scores.filter((e) => e.level === level));
+    const mode = cleanMode(url.searchParams.get("mode"));
+    const ranked = sortScores(data.scores.filter((e) => e.mode === mode));
     // Visitors see a top ten; the admin needs the whole board to delete from.
     const limit = url.searchParams.get("all") === "1" ? ranked.length : 10;
     return sendJson(res, 200, {
-      level,
+      mode,
       top: ranked.slice(0, limit),
       count: ranked.length,
       allCount: data.scores.length,
@@ -176,16 +178,19 @@ async function handleApi(req, res, url) {
   }
 
   // Reserves a name so two visitors can't end up on the board twice.
+  // Versus team names are not reserved at all — see /api/score below.
   if (route === "/api/reserve" && req.method === "POST") {
     const body = await readBody(req);
     const { name, error } = cleanName(body.name);
     if (error) return sendJson(res, 400, { ok: false, reason: error });
 
-    const level = cleanLevel(body.level);
-    const data = readData();
-    if (key(level, name) in data.reserved) return sendJson(res, 409, { ok: false, reason: "taken" });
+    const mode = cleanMode(body.mode);
+    if (mode === "versus") return sendJson(res, 200, { ok: true, name });
 
-    data.reserved[key(level, name)] = Date.now();
+    const data = readData();
+    if (key(mode, name) in data.reserved) return sendJson(res, 409, { ok: false, reason: "taken" });
+
+    data.reserved[key(mode, name)] = Date.now();
     writeData(data);
     return sendJson(res, 200, { ok: true, name });
   }
@@ -195,10 +200,12 @@ async function handleApi(req, res, url) {
     const { name, error } = cleanName(body.name);
     if (error) return sendJson(res, 400, { ok: false, reason: error });
 
-    const level = cleanLevel(body.level);
+    const mode = cleanMode(body.mode);
     const data = readData();
-    // A finished game wins the name outright, even if the reserve call was lost.
-    if (data.scores.some((e) => key(e.level, e.name) === key(level, name))) {
+    // Solo: a finished game wins the name outright, even if the reserve call
+    // was lost. Versus: the same two teams play round after round at a booth,
+    // so every game they finish is its own row rather than a name clash.
+    if (mode !== "versus" && data.scores.some((e) => key(e.mode, e.name) === key(mode, name))) {
       return sendJson(res, 409, { ok: false, reason: "taken" });
     }
 
@@ -209,14 +216,14 @@ async function handleApi(req, res, url) {
       correct: Number(body.correct) || 0,
       total: Number(body.total) || 0,
       timeMs: Number(body.timeMs) || 0,
-      level,
+      mode,
       ts: Date.now(),
     };
-    data.reserved[key(level, name)] = entry.ts;
+    data.reserved[key(mode, name)] = entry.ts;
     data.scores.push(entry);
     writeData(data);
 
-    const ranked = sortScores(data.scores.filter((e) => e.level === level));
+    const ranked = sortScores(data.scores.filter((e) => e.mode === mode));
     const rank = ranked.findIndex((e) => e.ts === entry.ts) + 1;
     return sendJson(res, 200, { ok: true, rank, top: ranked.slice(0, 10) });
   }
@@ -237,46 +244,46 @@ async function handleApi(req, res, url) {
     return sendJson(res, 200, { ok: true, look });
   }
 
-  // Clearing one board must not touch the other two — each level has its
-  // own giveaway, so easy can be wiped between sessions while hard stands.
+  // Clearing one board must not touch the other — each mode has its own
+  // giveaway, so solo can be wiped between sessions while versus stands.
   if (route === "/api/reset" && req.method === "POST") {
     const body = req.adminBody;
-    if (!body.level) {
+    if (!body.mode) {
       writeData({ reserved: {}, scores: [] });
       return sendJson(res, 200, { ok: true, cleared: "all" });
     }
-    const level = cleanLevel(body.level);
+    const mode = cleanMode(body.mode);
     const data = readData();
-    data.scores = data.scores.filter((e) => e.level !== level);
+    data.scores = data.scores.filter((e) => e.mode !== mode);
     for (const k of Object.keys(data.reserved)) {
-      if (k.startsWith(level + "|")) delete data.reserved[k];
+      if (k.startsWith(mode + "|")) delete data.reserved[k];
     }
     writeData(data);
-    return sendJson(res, 200, { ok: true, cleared: level });
+    return sendJson(res, 200, { ok: true, cleared: mode });
   }
 
   // Removing one person also frees their name, so a misspelled entry can be
   // deleted and the same visitor can play again.
   if (route === "/api/delete" && req.method === "POST") {
     const body = req.adminBody;
-    const level = cleanLevel(body.level);
-    const slot = key(level, body.name || "");
+    const mode = cleanMode(body.mode);
+    const slot = key(mode, body.name || "");
     const data = readData();
     const before = data.scores.length;
-    data.scores = data.scores.filter((e) => key(e.level, e.name) !== slot);
+    data.scores = data.scores.filter((e) => key(e.mode, e.name) !== slot);
     delete data.reserved[slot];
     writeData(data);
     return sendJson(res, 200, { ok: true, removed: before - data.scores.length });
   }
 
   if (route === "/api/export.csv" && req.method === "GET") {
-    // Grouped by level, each level ranked from 1 — one winner per board.
+    // Grouped by mode, each mode ranked from 1 — one winner per board.
     const scores = readData().scores;
-    const ranked = LEVELS.flatMap((lv) => sortScores(scores.filter((e) => e.level === lv)));
-    const header = "level,rank,name,score,outOf,correct,questions,seconds,timestamp";
+    const ranked = MODES.flatMap((md) => sortScores(scores.filter((e) => e.mode === md)));
+    const header = "mode,rank,name,score,outOf,correct,questions,seconds,timestamp";
     const seen = {};
     const rows = ranked.map((e) =>
-      [e.level, (seen[e.level] = (seen[e.level] || 0) + 1),
+      [e.mode, (seen[e.mode] = (seen[e.mode] || 0) + 1),
        `"${e.name.replace(/"/g, '""')}"`, e.score, e.outOf ?? "", e.correct, e.total,
        ((e.timeMs || 0) / 1000).toFixed(1),
        new Date(e.ts).toISOString()].join(","));
@@ -301,7 +308,9 @@ function serveStatic(req, res, url) {
     return;
   }
 
-  if (path.basename(filePath) === "index.html") {
+  // The look is injected into every page, not just the entry one — the two
+  // games have their own pages now, and a visitor can land straight on either.
+  if (path.extname(filePath) === ".html") {
     const look = readLook();
     fs.readFile(filePath, "utf8", (err, html) => {
       if (err) { res.writeHead(404).end("Not found"); return; }

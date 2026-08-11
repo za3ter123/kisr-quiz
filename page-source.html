@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>KISR Sustainability Quiz</title>
+<link rel="stylesheet" href="fonts.css?v=9a693008">
+<link rel="stylesheet" href="styles.css?v=0b41843d">
+<link rel="stylesheet" href="themes.css?v=6ee91158">
+<link rel="stylesheet" href="studio.css?v=5b76f57e">
+  <!-- baked-look --><script>window.__LOOK={"theme":"identity","font":1,"bg":"glow"}</script><!-- /baked-look -->
+</head>
+<body>
+
+<!-- ---------- HOME ---------- -->
+<section id="screen-home" class="screen active">
+  <div class="lang-switch" role="group" aria-label="Language / اللغة">
+    <button type="button" class="lang-opt" data-lang="ar">عربي</button>
+    <button type="button" class="lang-opt" data-lang="en">English</button>
+  </div>
+
+  <!-- The booth's own KISR 47 mark. Masked to its circle, so the square white
+       corners of the original do not sit on the cream background. It rides the
+       leading top corner — opposite the language switch, and the same corner it
+       holds on the board and question screens — instead of sitting on top of
+       the title and pushing the form down the page. -->
+  <img id="brand-mark" class="brand-mark" src="assets/brand/kisr-47.png" alt="" aria-hidden="true">
+
+  <div class="home-inner">
+    <div class="brand">
+      <h1 data-i18n="title">تحدي الاستدامة</h1>
+    </div>
+
+    <form id="start-form" autocomplete="off">
+      <div class="level-row two-up" id="mode-row" role="radiogroup" aria-label="Mode">
+        <button type="button" class="level active" data-mode="solo"   data-i18n="modeSolo">لاعب واحد</button>
+        <button type="button" class="level"        data-mode="versus" data-i18n="modeVersus">فريقين</button>
+      </div>
+
+      <div id="solo-fields" class="field-block">
+        <label class="field-label" for="player-name" data-i18n="nameLabel">اسمك</label>
+        <!-- Long enough for the admin address; player names are still held to
+             24 characters, checked in app.js and again on the server. -->
+        <input id="player-name" type="text" maxlength="48" required
+               data-i18n-ph="namePlaceholder" placeholder="اكتب اسمك هنا">
+      </div>
+
+      <!-- Collected once, before the category draft even starts. Both names
+           are reserved and later submitted the same way a solo player's is. -->
+      <div id="versus-fields" class="field-block" hidden>
+        <label class="field-label" for="team-1" data-i18n="teamsLabel">أسماء الفرق</label>
+        <input id="team-1" type="text" maxlength="24" class="team-input"
+               data-i18n-ph="team1" placeholder="الفريق الأول">
+        <input id="team-2" type="text" maxlength="24" class="team-input"
+               data-i18n-ph="team2" placeholder="الفريق الثاني">
+      </div>
+
+      <p id="name-error" class="name-error" role="alert"></p>
+
+      <button type="submit" id="start-btn" class="btn-primary">
+        <span data-i18n="start">ابدأ</span>
+        <span class="well" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="M3 8h9M8.5 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      </button>
+    </form>
+
+    <button id="to-leaderboard" class="btn-ghost" type="button" data-i18n="leaderboard">لوحة المتصدرين</button>
+  </div>
+</section>
+
+<!-- ---------- QUESTION ---------- -->
+<section id="screen-quiz" class="screen">
+  <header class="quiz-top">
+    <span class="readout"><span class="k" data-i18n="kQuestion">سؤال</span><span class="v" id="q-counter">01/10</span></span>
+    <span class="readout"><span class="k" data-i18n="kTime">وقت</span><span class="v" id="q-clock">20</span></span>
+    <span class="readout score"><span class="k" data-i18n="kScore">نقاط</span><span class="v" id="q-score">0</span></span>
+  </header>
+
+  <div class="timer-track"><div class="timer-fill" id="timer-fill"></div></div>
+
+  <div class="stage">
+  <div class="q-body">
+    <span class="q-meta"><span class="worth" id="q-worth"></span></span>
+    <h2 id="q-text"></h2>
+  </div>
+
+  <div class="answers" id="answers"></div>
+  </div>
+</section>
+
+<!-- ---------- TWO TEAMS · CATEGORY DRAFT ---------- -->
+<!-- Each team picks three of the six board categories before a tile is ever
+     shown. Turns strictly alternate, so stopping after six picks always
+     lands on exactly three each — no separate per-team counter needed. -->
+<section id="screen-categories" class="screen cats-screen">
+  <p class="cat-turn" id="cat-turn"></p>
+  <!-- The library panel: a titled shelf of cover cards, with the running draft
+       down the leading edge so both captains can see what is already gone.
+       The rail comes first in source so it lands on the same side as the
+       source game's — the right in Arabic, the left in English. -->
+  <div class="cats-body">
+    <aside class="cats-rail">
+      <span class="cats-rail-title" data-i18n="catsPicked">المختارة</span>
+      <div class="cats-rail-slots" id="cat-rail" aria-live="polite"></div>
+    </aside>
+    <div class="cats-panel">
+      <span class="cats-panel-title" data-i18n="catsTitle">الفئات</span>
+      <div class="cat-grid" id="cat-grid"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ---------- TWO TEAMS · BOARD ---------- -->
+<!-- 6 category groups, each a cover card flanked by its own two point-value
+     columns. The grid is plain source order — it reads right to left in
+     Arabic and left to right in English for free, because it inherits
+     <html dir> rather than fighting it. Both teams sit in the bottom
+     corners, same as the source game's board screen. -->
+<section id="screen-board" class="screen board-screen">
+  <!-- Mark on the leading edge, whose-turn beside it, the one destructive
+       control banished to the far end — the source game's header order. -->
+  <header class="board-topbar">
+    <div class="board-topbar-side">
+      <img class="board-topbar-logo" src="assets/brand/kisr-47.png" alt="" aria-hidden="true">
+      <span class="board-turn" id="board-turn"></span>
+    </div>
+    <span class="board-topbar-title" id="board-topbar-title"></span>
+    <div class="board-topbar-side end">
+      <button type="button" class="board-topbar-pill" id="board-end" data-i18n="endGame">إنهاء اللعبة</button>
+    </div>
+  </header>
+
+  <div class="board-grid" id="board-grid"></div>
+
+  <!-- One bar across the foot of the board, the way the source game does it:
+       each team occupies an end, the mark sits in the middle. -->
+  <div class="board-footbar">
+    <div class="team-card team-corner" id="board-card-0">
+      <span class="team-name" id="board-name-0"></span>
+      <div class="team-row">
+        <!-- A host has to be able to correct a score by hand the first time a
+             ruling is disputed, without opening a tile to do it. -->
+        <div class="score-stepper">
+          <button type="button" class="score-btn" data-team="0" data-dir="-1" aria-label="-100">&#8722;</button>
+          <span class="team-score data" id="board-score-0">0</span>
+          <button type="button" class="score-btn" data-team="0" data-dir="1" aria-label="+100">+</button>
+        </div>
+        <div class="team-life">
+          <span class="team-life-label" data-i18n="lifelinesLabel">وسائل المساعدة</span>
+          <div class="lifelines" id="board-life-0"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="team-card team-corner" id="board-card-1">
+      <span class="team-name" id="board-name-1"></span>
+      <div class="team-row">
+        <div class="score-stepper">
+          <button type="button" class="score-btn" data-team="1" data-dir="-1" aria-label="-100">&#8722;</button>
+          <span class="team-score data" id="board-score-1">0</span>
+          <button type="button" class="score-btn" data-team="1" data-dir="1" aria-label="+100">+</button>
+        </div>
+        <div class="team-life">
+          <span class="team-life-label" data-i18n="lifelinesLabel">وسائل المساعدة</span>
+          <div class="lifelines" id="board-life-1"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ---------- TWO TEAMS · QUESTION ---------- -->
+<!-- A tile opened full-screen. The host reads it, taps to reveal the answer,
+     then hands out the points with three buttons — either team, or nobody.
+     The clock is the same host-controlled one the old versus round used.
+     Both team panels stay visible down one side the whole time, so the host
+     awards without ever leaving this screen. -->
+<section id="screen-board-question" class="screen bq-screen">
+  <header class="bq-topbar">
+    <img class="board-topbar-logo" src="assets/brand/kisr-47.png" alt="" aria-hidden="true">
+    <div class="bq-clock-pill">
+      <button type="button" class="bq-clock-ctl" id="bq-reset" data-i18n-title="resetTimer" title="تصفير الوقت" aria-label="تصفير الوقت">
+        <svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 1 2.6 5.9M4 12V6m0 6h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <span class="bq-clock data" id="bq-clock">30</span>
+      <button type="button" class="bq-clock-ctl" id="bq-pause" data-i18n-title="pause" title="إيقاف مؤقت" aria-label="إيقاف مؤقت">
+        <svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <span class="bq-topbar-spacer" aria-hidden="true"></span>
+  </header>
+
+  <div class="timer-track"><div class="timer-fill" id="bq-timer-fill"></div></div>
+
+  <div class="bq-layout">
+    <div class="bq-card" id="bq-card">
+      <span class="worth data bq-worth-tag" id="bq-worth"></span>
+      <!-- The category, same as the point value, reads as a badge riding the
+           card's own edge — the bottom one, so it doesn't compete with the
+           point tag up top. -->
+      <span class="bq-cat-tag" id="bq-cat"></span>
+
+      <h2 id="bq-text" hidden></h2>
+      <div id="bq-media" class="bq-media" hidden></div>
+      <p id="bq-answer" class="bq-answer" hidden></p>
+      <p id="bq-flags" class="bq-flags"></p>
+
+      <div class="bq-actions" id="bq-actions" hidden>
+        <button type="button" class="btn-primary bq-reveal-btn" id="bq-reveal" data-i18n="revealAnswer">اعرض الإجابة</button>
+      </div>
+
+      <div class="bq-award" id="bq-award" hidden>
+        <div class="bq-award-choice" id="bq-award-choice" hidden>
+          <div class="bq-award-row">
+            <button type="button" class="bq-award-btn" data-award="0" id="bq-award-0"></button>
+            <button type="button" class="bq-award-btn none" data-award="none" id="bq-award-none" data-i18n="awardNone">ولا أحد</button>
+            <button type="button" class="bq-award-btn" data-award="1" id="bq-award-1"></button>
+          </div>
+        </div>
+        <div class="bq-award-pills" id="bq-award-pills">
+          <button type="button" class="bq-pill-btn bq-pill-primary" id="bq-award-open" data-i18n="awardPrompt">أي فريق جاوب صح؟</button>
+          <button type="button" class="bq-pill-btn" id="bq-unreveal" data-i18n="backToQuestion">ارجع للسؤال</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="bq-side">
+      <div class="team-card team-corner" id="bq-card-0">
+        <span class="team-name" id="bq-name-0"></span>
+        <span class="team-score data" id="bq-score-0">0</span>
+        <span class="bq-side-caption" data-i18n="lifelinesCaption">وسائل المساعدة</span>
+        <!-- Filled with exactly the three lifelines this team drafted at setup. -->
+        <div class="life-row" id="bq-life-0"></div>
+      </div>
+      <div class="team-card team-corner" id="bq-card-1">
+        <span class="team-name" id="bq-name-1"></span>
+        <span class="team-score data" id="bq-score-1">0</span>
+        <span class="bq-side-caption" data-i18n="lifelinesCaption">وسائل المساعدة</span>
+        <div class="life-row" id="bq-life-1"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ---------- TWO TEAMS · RESULT ---------- -->
+<section id="screen-versus-result" class="screen">
+  <div class="result-inner">
+    <p class="result-label" id="vs-result-label"></p>
+    <div class="vs-final">
+      <div class="team-card" id="vs-final-0">
+        <span class="team-name" id="vs-final-name-0"></span>
+        <span class="team-score data" id="vs-final-score-0">0</span>
+      </div>
+      <div class="team-card" id="vs-final-1">
+        <span class="team-name" id="vs-final-name-1"></span>
+        <span class="team-score data" id="vs-final-score-1">0</span>
+      </div>
+    </div>
+    <p class="vs-winner" id="vs-winner"></p>
+    <p class="result-meta" id="vs-result-meta"></p>
+    <button id="vs-again" class="btn-primary" type="button" data-i18n="rematch">لعبة جديدة</button>
+    <button id="vs-home" class="btn-ghost" type="button" data-i18n="back">رجوع</button>
+  </div>
+</section>
+
+<!-- ---------- FEEDBACK ---------- -->
+<section id="screen-feedback" class="screen feedback">
+  <div class="fb-inner">
+    <svg class="fb-icon" id="fb-icon" viewBox="0 0 48 48" aria-hidden="true"></svg>
+    <h2 id="fb-title"></h2>
+    <p id="fb-correct" class="fb-correct"></p>
+    <p class="fb-points" id="fb-points"></p>
+  </div>
+</section>
+
+<!-- ---------- RESULT ---------- -->
+<section id="screen-result" class="screen">
+  <div class="result-inner">
+    <p class="result-label" data-i18n="finalScore">نتيجتك النهائية</p>
+    <p class="result-score" id="result-score">0</p>
+    <p class="result-outof" id="result-outof"></p>
+    <p class="result-meta" id="result-meta"></p>
+    <p class="result-rank" id="result-rank"></p>
+    <button id="result-leaderboard" class="btn-primary" type="button" data-i18n="leaderboard">لوحة المتصدرين</button>
+    <button id="result-again" class="btn-ghost" type="button" data-i18n="playAgain">لاعب جديد</button>
+  </div>
+</section>
+
+<!-- ---------- LEADERBOARD ---------- -->
+<section id="screen-leaderboard" class="screen">
+  <div class="lb-inner">
+    <h2 data-i18n="top10">أفضل ١٠</h2>
+    <ol class="lb-list" id="lb-list"></ol>
+    <p class="lb-empty" id="lb-empty" data-i18n="noScores">ما في نتائج بعد</p>
+    <p class="lb-local" id="lb-local" data-i18n="localOnly">هذي نتائجك على هذا الجهاز فقط</p>
+    <button id="lb-back" class="btn-primary" type="button" data-i18n="back">رجوع</button>
+  </div>
+</section>
+
+<!-- ---------- ADMIN PIN ---------- -->
+<!-- Reached only by holding the logo for 2.5s, or Ctrl+Shift+A. Visitors never see an entry point. -->
+<div id="pin-panel" class="admin-panel" hidden>
+  <div class="admin-card">
+    <h3 data-i18n="enterPin">رمز الإدارة</h3>
+    <div class="pin-dots" id="pin-dots"><i></i><i></i><i></i><i></i></div>
+    <p class="pin-error" id="pin-error"></p>
+    <div class="keypad" id="keypad">
+      <button type="button" data-k="1">1</button>
+      <button type="button" data-k="2">2</button>
+      <button type="button" data-k="3">3</button>
+      <button type="button" data-k="4">4</button>
+      <button type="button" data-k="5">5</button>
+      <button type="button" data-k="6">6</button>
+      <button type="button" data-k="7">7</button>
+      <button type="button" data-k="8">8</button>
+      <button type="button" data-k="9">9</button>
+      <button type="button" data-k="clear">&#10005;</button>
+      <button type="button" data-k="0">0</button>
+      <button type="button" data-k="del">&#9003;</button>
+    </div>
+    <button id="pin-cancel" class="btn-ghost" type="button" data-i18n="close">إغلاق</button>
+  </div>
+</div>
+
+<!-- ---------- ADMIN ---------- -->
+<div id="admin-panel" class="admin-panel" hidden>
+  <div class="admin-card">
+    <h3 data-i18n="admin">إدارة</h3>
+
+    <p class="admin-count" id="admin-count"></p>
+    <ol class="admin-list" id="admin-list"></ol>
+    <p class="admin-empty" id="admin-empty" data-i18n="boardEmpty">ما في نتائج بعد</p>
+
+    <button id="admin-export" class="btn-primary" type="button" data-i18n="exportCsv">تنزيل CSV</button>
+    <button id="admin-clear-level" class="btn-danger" type="button" data-i18n="clearLevel">مسح هذه اللوحة</button>
+    <button id="admin-clear" class="btn-danger" type="button" data-i18n="clearAll">مسح كل النتائج</button>
+    <button id="admin-close" class="btn-ghost" type="button" data-i18n="close">إغلاق</button>
+  </div>
+</div>
+
+<script src="questions.js?v=978d9389"></script>
+<script src="packs.js?v=1"></script>
+<script src="app.js?v=abcb4a8f"></script>
+<script src="studio.js?v=a6aa6873"></script>
+</body>
+</html>

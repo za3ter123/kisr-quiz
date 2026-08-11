@@ -1,0 +1,151 @@
+/* ============================================================
+   The chooser — the page a scanned QR lands on.
+
+   Its only job is to send a visitor to one of the two games, so it is
+   deliberately the plainest surface in the booth: a mark, a title, and two
+   cards. It borrows the palette, fonts and background from themes.css so it
+   is unmistakably the same product as the games it leads to, and carries no
+   game logic of its own.
+   ============================================================ */
+
+.chooser {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(22px, 4vh, 40px);
+  /* Only enough headroom to clear the fixed mark and the language switch —
+     any more and the whole page sits above the middle of the screen with a
+     band of nothing under it. */
+  /* 78px floor, not 64: the language switch sits 20px down and is 52px tall
+     on touch, so a smaller floor let the title graze its bottom edge. */
+  padding: clamp(78px, 8vh, 88px) clamp(18px, 4vw, 44px) clamp(28px, 6vh, 56px);
+}
+
+.chooser-head {
+  text-align: center;
+  max-width: 46ch;
+  margin-inline: auto;
+}
+
+.chooser-head h1 {
+  margin: 0 0 10px;
+  font-size: clamp(30px, 6vw, 52px);
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+
+.chooser-lede {
+  margin: 0;
+  color: var(--muted);
+  font-size: clamp(15px, 2.1vw, 19px);
+}
+
+/* Two cards, side by side where there is room and stacked where there is not.
+   No third option is planned, so this is a pair rather than a grid that
+   happens to hold two. */
+.chooser-pair {
+  display: grid;
+  gap: clamp(14px, 2.4vw, 22px);
+  grid-template-columns: 1fr;
+  width: min(940px, 100%);
+  margin-inline: auto;
+}
+
+@media (min-width: 760px) {
+  .chooser-pair { grid-template-columns: 1fr 1fr; }
+}
+
+.mode-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: clamp(20px, 3vw, 30px);
+  border: 1px solid var(--hair-strong);
+  border-radius: 18px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .015));
+  color: inherit;
+  text-decoration: none;
+  overflow: hidden;
+  transition: border-color .18s ease, transform .18s ease, background .18s ease;
+}
+
+.mode-card:hover,
+.mode-card:focus-visible {
+  border-color: var(--accent);
+  background: linear-gradient(160deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .02));
+  transform: translateY(-2px);
+}
+
+.mode-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.mode-card:active { transform: translateY(0) scale(.995); }
+
+.mode-card h2 {
+  margin: 0;
+  font-size: clamp(21px, 3vw, 28px);
+  line-height: 1.15;
+}
+
+.mode-sub {
+  margin: 0;
+  color: var(--muted);
+  font-size: clamp(13.5px, 1.7vw, 15.5px);
+  line-height: 1.55;
+}
+
+/* A count of what the mode actually is — players, questions, categories —
+   so the choice is made on substance rather than on the title alone. */
+.mode-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 6px;
+}
+
+.mode-fact {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  letter-spacing: .04em;
+  padding: 4px 9px;
+  border: 1px solid var(--hair-strong);
+  border-radius: 999px;
+  color: var(--muted-dim);
+  white-space: nowrap;
+}
+
+/* Each card draws its own game: a phone with four answers for the solo
+   round, a six-category board with a team at each end for the two-team one.
+   It tells a visitor what they are choosing faster than the sentence does.
+
+   Only --accent, --brass and the card surface are used. The -dim tokens
+   invert between the light and dark themes, so anything relying on them
+   would read as a tint on one set of themes and a solid on the other. */
+.mode-art {
+  display: block;
+  width: 100%;
+  height: 84px;
+}
+
+.art-person { fill: var(--accent); }
+
+/* The one at the front of the group, in the brand orange, edged in the card
+   colour so it reads as standing in front of the other two rather than
+   fusing with them. */
+.art-person-front {
+  fill: var(--brass);
+  stroke: var(--ink-800);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+.chooser-foot {
+  text-align: center;
+  color: var(--muted-dim);
+  font-size: 12.5px;
+}
+
+/* The mark and the language switch sit where they do on every other screen,
+   so moving between the chooser and a game does not move the furniture. */
+.chooser .brand-mark { position: fixed; }

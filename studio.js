@@ -24,14 +24,20 @@
     ["lines", "Lines"], ["rings", "Rings"], ["plain", "Plain"],
   ];
 
+  // Each row names the screen it paints, because the two games are separate
+  // pages now and neither carries the other's screens: the single-player page
+  // has no board, the two-team page has no question or result. Painting a
+  // screen that isn't in the document used to clear the active one and then
+  // throw, leaving the picker on a blank page — so a row whose screen is
+  // missing is simply not offered here.
   const SCREENS = [
-    ["Home", () => showScreen("screen-home")],
-    ["Question", demoQuestion],
-    ["Correct", () => demoFeedback(true)],
-    ["Wrong", () => demoFeedback(false)],
-    ["Result", demoResult],
-    ["Board", demoBoard],
-  ];
+    ["Home", "screen-home", () => showScreen("screen-home")],
+    ["Question", "screen-quiz", demoQuestion],
+    ["Correct", "screen-feedback", () => demoFeedback(true)],
+    ["Wrong", "screen-feedback", () => demoFeedback(false)],
+    ["Result", "screen-result", demoResult],
+    ["Board", "screen-leaderboard", demoBoard],
+  ].filter(([, id]) => document.getElementById(id));
 
   let look = loadLook();
 
@@ -142,7 +148,7 @@
     if (!b) return;
     $$("st-screens").querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
     b.classList.add("active");
-    SCREENS[+b.dataset.s][1]();
+    SCREENS[+b.dataset.s][2]();
   });
 
   $$("st-fonts").innerHTML = FONTS.map(([, , label, hint], i) =>
